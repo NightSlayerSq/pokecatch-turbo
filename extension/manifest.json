@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PokeCatch 计算加速",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "给 Poke'Catch 辅助脚本提供多线程计算。只在本机计算，不联网。",
   "minimum_chrome_version": "116",
   "permissions": ["offscreen"],

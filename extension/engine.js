@@ -3690,7 +3690,8 @@ m.statMult=1.0
 m.taste={active:false,hatedStat: -1,up:[0,0,0,0,0]}
 }else if(growth){projectMonGrowthInplace(gd, m, growth, growthLevelCap, stageEliteCap, anyAuraZone)
 					}
-					const dkey=makeCandidateDedupKey(m,constraints.baseOnly)
+					// 好友那只不和自己的同种合并；传说区域里等阶会影响首领强度，不同等阶也都留下
+const dkey=makeCandidateDedupKey(m,constraints.baseOnly)+(isLentUid(m.uid)?":f":"")+(anyAuraZone&&!constraints.baseOnly&&!m.shiny&&m.rank>0?`:r${m.rank}`:"")
 let pos
 if(!seenDedup.has(dkey)){pos=cleanPool.length
 seenDedup.set(dkey,pos)
@@ -3804,6 +3805,17 @@ for(let i=0;i<byB.length&&added<perB&&shortlist.length<slCap;i++){if(pushSlCappe
 }
 }
 for(let i=0;i<byOverall.length&&shortlist.length<slCap;i++)pushSlCapped(byOverall[i],false)
+// 好友能借的里挑最强的几只，保证进入搜索
+let lentIn=0
+for(const ci of shortlist)if(isLentUid(cleanPool[ci].uid))lentIn++
+for(let i=0;i<byOverall.length&&lentIn<2;i++){
+const idx=byOverall[i]
+if(!isLentUid(cleanPool[idx].uid)||inShortlist.has(idx))continue
+lentIn++
+
+inShortlist.add(idx)
+shortlist.push(idx)
+}
 if(constraints.maxLegends>=0||constraints.maxMegas>=0||constraints.maxLent>=0){const regTarget=Math.max(targetTeamSize,12)
 let regCount=0
 for(let i=0;i<shortlist.length;i++){const sp=gd.getSpecies(cleanPool[shortlist[i]].id)

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch辅助工具（多线程版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.0.1
+// @version      1.0.2
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -7247,7 +7247,8 @@ m.statMult=1.0
 m.taste={active:false,hatedStat: -1,up:[0,0,0,0,0]}
 }else if(growth){projectMonGrowthInplace(gd, m, growth, growthLevelCap, stageEliteCap, anyAuraZone)
 					}
-					const dkey=makeCandidateDedupKey(m,constraints.baseOnly)
+					// 好友那只不和自己的同种合并；传说区域里等阶会影响首领强度，不同等阶也都留下
+const dkey=makeCandidateDedupKey(m,constraints.baseOnly)+(isLentUid(m.uid)?":f":"")+(anyAuraZone&&!constraints.baseOnly&&!m.shiny&&m.rank>0?`:r${m.rank}`:"")
 let pos
 if(!seenDedup.has(dkey)){pos=cleanPool.length
 seenDedup.set(dkey,pos)
@@ -7361,6 +7362,17 @@ for(let i=0;i<byB.length&&added<perB&&shortlist.length<slCap;i++){if(pushSlCappe
 }
 }
 for(let i=0;i<byOverall.length&&shortlist.length<slCap;i++)pushSlCapped(byOverall[i],false)
+// 好友能借的里挑最强的几只，保证进入搜索
+let lentIn=0
+for(const ci of shortlist)if(isLentUid(cleanPool[ci].uid))lentIn++
+for(let i=0;i<byOverall.length&&lentIn<2;i++){
+const idx=byOverall[i]
+if(!isLentUid(cleanPool[idx].uid)||inShortlist.has(idx))continue
+lentIn++
+
+inShortlist.add(idx)
+shortlist.push(idx)
+}
 if(constraints.maxLegends>=0||constraints.maxMegas>=0||constraints.maxLent>=0){const regTarget=Math.max(targetTeamSize,12)
 let regCount=0
 for(let i=0;i<shortlist.length;i++){const sp=gd.getSpecies(cleanPool[shortlist[i]].id)
@@ -17977,7 +17989,7 @@ let cachedPokemonNamesZh=null
 let appliedNamesRef=null
 let nextRequestId=1
 let cachedMainGameData=null
-const TURBO_ENGINE_ID="edf5f36070a58"
+const TURBO_ENGINE_ID="e68fcf3b52df1"
 const pendingRequests=new Map()
 function readPokemonNamesZh(){if(cachedPokemonNamesZh)return cachedPokemonNamesZh
 const rawMap=targetWindow?.I18N_DATA?.["zh-Hans"]?.pokemon
