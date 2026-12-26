@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         Poke'Catch辅助工具（多线程版）
+// @name         Poke'Catch辅助工具（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.0.3
+// @version      1.0.4
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -33608,7 +33608,7 @@ else document.documentElement?.removeAttribute?.("data-pkc-status-hl")
 syncStatusMoveHighlightAttr()
 const hostElement=document.createElement("aside")
 hostElement.id="pkc-helper-host"
-hostElement.setAttribute("aria-label","Poke'Catch辅助工具")
+hostElement.setAttribute("aria-label","Poke'Catch辅助工具（泥潭极速版）")
 hostElement.style.cssText="display:block;inline-size:0;block-size:0;overflow:visible;margin:0;padding:0;border:0;"
 const shadowRoot=hostElement.attachShadow({mode:"open"})
 const tabDefinitions=[{id:"tab-switches",label:"功能开关",type:"switches"},{id:"tab-cond",label:"地图事件时间监测",caption:"地图事件时间监测",headers:["目标","条件与地点","状态","接下来 3 次时间段"]},{id:"tab-mega",label:"超级石",caption:"超级石",headers:["超级石","获取方式","时间与地点","预测刷次 / 进度"]},{id:"tab-forms",label:"多形态宝可梦",type:"forms"},{id:"tab-riddles",label:"传说解谜",type:"riddles"}
@@ -33618,9 +33618,9 @@ const mapControlMutex=typeof PKC_SHARED_MODS!=="undefined"&&PKC_SHARED_MODS?.tea
 shadowRoot.innerHTML=`
       <style>${STYLES}</style>
       <div class="hud-backdrop" id="hud-backdrop" aria-hidden="true">
-      <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch辅助工具" aria-hidden="true">
+      <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch辅助工具（泥潭极速版）" aria-hidden="true">
         <header class="hud-head" id="hud-drag-handle">
-          <div class="head-title">Poke'Catch辅助工具</div>
+          <div class="head-title">Poke'Catch辅助工具（泥潭极速版）</div>
           <div class="head-actions">
             <div class="head-tools">
               <button type="button" class="icon-btn" id="btn-polish-badges" title="点击后模拟手速逐一擦亮所有未满光泽的已获徽章；擦拭期间再次点击可立即停止。">擦拭全部徽章</button>
@@ -33670,7 +33670,7 @@ return`<div role="tabpanel" id="panel-${tab.id}" aria-labelledby="${tab.id}" ${s
         </div>
       </section>
       </div>
-      <button type="button" class="pkc-rescue-ball" id="pkc-rescue-ball" hidden aria-expanded="false" title="Poke'Catch辅助工具 / 存档备份恢复（Alt+S）">
+      <button type="button" class="pkc-rescue-ball" id="pkc-rescue-ball" hidden aria-expanded="false" title="Poke'Catch辅助工具（泥潭极速版） / 存档备份恢复（Alt+S）">
         <img id="pkc-rescue-ball-img" alt="" crossorigin="anonymous">
         <span>辅助 / 备份</span>
       </button>
@@ -33843,8 +33843,8 @@ const ballButton=document.createElement("button")
 ballButton.type="button"
 ballButton.className="pkc-tb-ball"
 ballButton.id="pkc-tb-ball"
-ballButton.title="Poke'Catch辅助工具（Alt+S）"
-ballButton.setAttribute("aria-label","Poke'Catch辅助工具")
+ballButton.title="Poke'Catch辅助工具（泥潭极速版）（Alt+S）"
+ballButton.setAttribute("aria-label","Poke'Catch辅助工具（泥潭极速版）")
 ballButton.setAttribute("aria-expanded","false")
 const ballInnerElement=document.createElement("span")
 ballInnerElement.className="pkc-tb-ball-in"
@@ -33906,7 +33906,7 @@ if(!acts)return false
 if(ballButton.parentNode!==acts)acts.insertBefore(ballButton,acts.firstChild)
 if(!ballButton.classList.contains("is-docked")){
 ballButton.classList.add("is-docked")
-ballButton.title="Poke'Catch辅助工具（Alt+S）"
+ballButton.title="Poke'Catch辅助工具（泥潭极速版）（Alt+S）"
 }
 ballButton.style.right=""
 ballButton.style.top=""

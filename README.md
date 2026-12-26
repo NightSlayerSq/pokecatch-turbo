@@ -1,4 +1,4 @@
-# Poke'Catch 辅助工具（多线程版）
+# Poke'Catch 辅助工具（泥潭极速版）
 
 基于原作者的 [Poke'Catch辅助工具](https://greasyfork.org/scripts/609205) 2.36.3（MIT 许可）修改。战斗模拟、游戏数据和大部分界面都来自原作者，这里不是官方版本。
 
@@ -7,11 +7,11 @@
 1. 下载 [pokecatch-turbo-extension.zip](https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo-extension.zip)，解压到一个以后不会删的文件夹。
 2. 打开 `chrome://extensions`（Edge 是 `edge://extensions`），打开右上角的「开发者模式」。
 3. 点「加载已解压的扩展程序」，选解压出来的 `pokecatch-turbo-extension` 文件夹。
-4. 在油猴里**关掉原来的 Poke'Catch 辅助工具**，两个不要同时开。
+4. 在油猴里**关掉或删掉其他版本**（原版、泥潭版、多线程版），只留这一个。
 5. 安装脚本：[pokecatch-turbo.user.js](https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo.user.js)
 6. 刷新游戏。面板标题旁显示「多线程 ×N」就成功了。
 
-不装扩展也能用，会显示「单线程」。手机上只能用单线程。
+不装扩展也能用，会显示「单线程」。手机上只能用单线程，建议装[泥潭版](https://github.com/NightSlayerSq/pokecatch-helper)。
 
 ## 更新
 
