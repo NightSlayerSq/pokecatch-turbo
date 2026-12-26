@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch辅助工具（多线程版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.0.0
+// @version      1.0.1
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -409,10 +409,7 @@ function saveKeptFriends(targetWin,list){
 keptFriends={at:Date.now(),list:list.filter(f=>f&&f.status==="accepted"&&f.uid).map(f=>({uid:f.uid,status:f.status,name:f.name,since:f.since,pts:f.pts,fpIn:f.fpIn,lend:f.lend}))}
 const text=JSON.stringify(keptFriends)
 try{
-if(typeof GM_setValue==="function"){
-GM_setValue(FRIEND_KEEP_KEY,text)
-return
-}
+if(typeof GM_setValue==="function")GM_setValue(FRIEND_KEEP_KEY,text)
 }catch{}
 try{
 targetWin.localStorage.setItem(FRIEND_KEEP_KEY,text)
@@ -426,7 +423,7 @@ try{
 if(typeof GM_getValue==="function")text=GM_getValue(FRIEND_KEEP_KEY,null)
 }catch{}
 try{
-if(!text)text=targetWin.localStorage.getItem(FRIEND_KEEP_KEY)
+if(typeof text!=="string"||!text)text=targetWin.localStorage.getItem(FRIEND_KEEP_KEY)
 const kept=text?JSON.parse(text):null
 if(Array.isArray(kept?.list))keptFriends=kept
 }catch{}
@@ -468,6 +465,7 @@ if(rpcName==="cloud_load"){if(Array.isArray(payload?.friends))nextList=payload.f
 }else if(rpcName==="friend_request"||rpcName==="friend_gift"||rpcName==="friend_gift_open"){if(Array.isArray(payload?.list))nextList=payload.list
 }
 if(nextList){state.list=nextList
+state.fromTab=false
 saveKeptFriends(targetWin,nextList)
 for(const listener of state.listeners){try{listener(nextList)
 }catch{}
@@ -485,6 +483,105 @@ state.fetchHooked=true
 }catch{}
 }
 return state
+}
+// 手机上脚本常常晚于游戏启动，会错过登录时那份好友列表（游戏之后不再整份下发）。
+// 这时从配队弹窗的「好友借出」标签读：切过去、读完、切回来在同一刻完成，画面不会闪。
+// 返回：读到的只数；-1 表示这次不用读或读不了
+const LEND_TAB_EVERY_MS=3*60000
+function readLendTab(winRef=null){
+const targetWin=resolveI18nWindow(winRef)
+const doc=targetWin?.document
+const pick=doc?.getElementById?.("evt-pick")
+if(!pick?.classList?.contains("open"))return -1
+const state=ensureFriendBridge(targetWin)
+if(!state||(Array.isArray(state.list)&&!state.fromTab))return -1
+if(Date.now()-(state.tabAt||0)<LEND_TAB_EVERY_MS||Date.now()<(state.tabWait||0))return -1
+const seg=doc.getElementById("evt-seg")
+const box=doc.getElementById("evt-lend")
+if(!seg||seg.hidden||!box||doc.body.classList.contains("mon-sorting"))return -1
+if(String(doc.getElementById("evt-search")?.value||"").trim())return -1
+const tab=name=>seg.querySelector(`[data-tab="${name}"]`)
+if(!tab("lend"))return -1
+const wasLend=tab("lend").classList.contains("on")
+const holder=seg.parentElement
+const stop=ev=>ev.stopPropagation()
+let found=null
+holder?.addEventListener("click",stop)
+try{
+if(!wasLend)tab("lend").click()
+found=parseLendTab(targetWin,box)
+}catch{}
+try{
+if(!wasLend)tab("pc")?.click()
+}catch{}
+holder?.removeEventListener("click",stop)
+if(!found){
+state.tabMiss=(state.tabMiss||0)+1
+state.tabWait=Date.now()+(state.tabMiss>3?LEND_TAB_EVERY_MS:3500)
+return 0
+}
+state.tabMiss=0
+const before=getFriendListForLend(targetWin)||[]
+// 已经上场的好友宝可梦不在标签里，沿用上次读到的
+for(const slot of doc.querySelectorAll('#evt-team .slot.filled[data-uid^="f:"]')){
+const[,friendUid,u]=/^f:([^:]+):(.+)$/.exec(slot.dataset.uid)||[]
+const old=before.find(f=>f?.uid===friendUid)
+const mon=old?.lend?.find?.(m=>String(m?.u)===u)
+if(!mon)continue
+if(!found.has(friendUid))found.set(friendUid,{uid:friendUid,status:"accepted",name:old.name,pts:old.pts,since:old.since,fpIn:old.fpIn,lend:[]})
+const lend=found.get(friendUid).lend
+if(!lend.some(m=>m.u===u))lend.push(mon)
+}
+const list=[...found.values()]
+let count=0
+for(const friend of list){
+const old=before.find(f=>f?.uid===friend.uid)
+if(old?.name)friend.name=old.name
+for(const mon of friend.lend){
+count++
+const taste=old?.lend?.find?.(m=>String(m?.u)===mon.u)?.taste
+if(taste&&!mon.taste)mon.taste=taste
+}
+}
+const changed=JSON.stringify(list)!==JSON.stringify(state.list)
+state.tabAt=Date.now()
+state.fromTab=true
+state.list=list
+if(changed){
+saveKeptFriends(targetWin,list)
+for(const listener of state.listeners){
+try{
+listener(list)
+}catch{}
+}
+}
+return count
+}
+function parseLendTab(targetWin,box){
+const cells=box.querySelectorAll(".pc-cell[data-uid]")
+if(!cells.length)return null
+const friends=new Map()
+for(const cell of cells){
+const[,friendUid,u]=/^f:([^:]+):(.+)$/.exec(cell.dataset.uid)||[]
+const img=cell.querySelector(".sprbox img[data-id]")
+const id=Math.trunc(Number(img?.dataset?.id)||0)
+if(!u||!(id>0))continue
+const title=String(cell.title||"")
+const cut=title.lastIndexOf(" · ")
+const lvText=cell.querySelector(".lvl:not(.evt-cd)")?.textContent||(cut>0?title.slice(0,cut):title)
+const level=Number((lvText.match(/\d+/g)||[]).pop())||0
+if(!(level>=1&&level<=100))continue
+const rank=["","I","II","III","IV","V"].indexOf((cell.querySelector(".rk-n")?.textContent||"").trim())
+if(!friends.has(friendUid)){
+const hearts=cell.closest(".evt-lend-grid")?.previousElementSibling?.querySelector?.(".fg-hb")?.textContent
+const giftLevel=Math.min(FRIEND_GIFT_LEVELS.length,Math.max(0,Math.trunc(Number(hearts)||0)))
+friends.set(friendUid,{uid:friendUid,status:"accepted",name:"",pts:giftLevel?FRIEND_GIFT_LEVELS[giftLevel - 1]:0,lend:[]})
+}
+const friend=friends.get(friendUid)
+if(!friend.name&&!cell.classList.contains("evt-lock")&&cut>0)friend.name=title.slice(cut + 3).replace(/^(?:Prêté par|Lent by)\s+|\s*借出$/,"").trim()
+friend.lend.push({u,id,level,...(rank>0?{rank}:{}),...(/\/shiny\//.test(img.getAttribute("src")||"")?{shiny:true}:{})})
+}
+return friends.size?friends:null
 }
 function getObservedFriendsList(winRef=null){const targetWin=resolveI18nWindow(winRef)
 if(Array.isArray(targetWin?.Cloud?.friends?.list))return targetWin.Cloud.friends.list
@@ -599,7 +696,7 @@ const fromOffers=listObservedFriendOffers(targetWin,saveState,{includeLocked:tru
 if(fromOffers)return fromOffers
 return saveState?.fl?.copies?.[uidStr]||null
 }
-return{getFriendListForLend,friendListKeptAt,SAVE_KEY,ICON_REV,UI_FONT_FAMILY,RANK_ROMAN,DATA_IMG_RE,SAFE_CSS_VAL_RE,PUSH_SKY_EVERY,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,SHARED_TAG_STYLES,CASINO_H1,CASINO_H2,REGION_END_LEAGUE,ROAM_WEATHER,WX_TRANSLATE,WX_ZH,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,REGULAR_MEGA_BY_ID,MEGA_FORM_ID_SET,REGULAR_MEGA_ELIGIBLE_BASE_ID_SET,isPlainObject,casinoFixedRoll,escHtml,cssEscape,pad2,fmtInt,tasteEffRaw,tasteEffPct,fmtTastePct,formatDamageZh,sleepRaf,dispatchNativePointer,findPcCellWithScroll,readRawSaveString,getZhHansData,getZhHansUiMap,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,ensureZhHansI18n,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather,isMegaChapterActiveAt,wildPityFrom,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,FRIEND_BRIDGE_SYMBOL,FRIEND_GIFT_LEVELS,FRIEND_STAT_BONUS,FRIEND_LOOT_BONUS,FRIEND_LEND_MAX_PER_FRIEND,parisDayKeyAt,getActiveFriendLendUsed,isSpeciesRegionDoneForLend,ensureFriendBridge,getObservedFriendsList,getObservedAcceptedFriendsCount,computeFriendTotalPoints,computeFriendGiftLevel,resolveFriendStatBonus,resolveFriendLootBonus,listObservedFriendOffers,resolveObservedFriendMon
+return{getFriendListForLend,friendListKeptAt,readLendTab,SAVE_KEY,ICON_REV,UI_FONT_FAMILY,RANK_ROMAN,DATA_IMG_RE,SAFE_CSS_VAL_RE,PUSH_SKY_EVERY,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,SHARED_TAG_STYLES,CASINO_H1,CASINO_H2,REGION_END_LEAGUE,ROAM_WEATHER,WX_TRANSLATE,WX_ZH,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,REGULAR_MEGA_BY_ID,MEGA_FORM_ID_SET,REGULAR_MEGA_ELIGIBLE_BASE_ID_SET,isPlainObject,casinoFixedRoll,escHtml,cssEscape,pad2,fmtInt,tasteEffRaw,tasteEffPct,fmtTastePct,formatDamageZh,sleepRaf,dispatchNativePointer,findPcCellWithScroll,readRawSaveString,getZhHansData,getZhHansUiMap,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,ensureZhHansI18n,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather,isMegaChapterActiveAt,wildPityFrom,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,FRIEND_BRIDGE_SYMBOL,FRIEND_GIFT_LEVELS,FRIEND_STAT_BONUS,FRIEND_LOOT_BONUS,FRIEND_LEND_MAX_PER_FRIEND,parisDayKeyAt,getActiveFriendLendUsed,isSpeciesRegionDoneForLend,ensureFriendBridge,getObservedFriendsList,getObservedAcceptedFriendsCount,computeFriendTotalPoints,computeFriendGiftLevel,resolveFriendStatBonus,resolveFriendLootBonus,listObservedFriendOffers,resolveObservedFriendMon
 }
 })()
 const PKC_CURATED_GUIDES_META=(()=>{const FURFROU_TRIMS_RAW=[[676,"自然造型","默认未修剪造型（卡洛斯·巴尔法姆香殿捕获或孵蛋获得）"],[67601,"心形造型",["spe"],["atk","spd"]],[67602,"星形造型",["def"],["spe","spa"]],[67603,"菱形造型",["spa","def"],["atk","spd"]],[67604,"淑女造型",["spe"],["def","spa"]],[67605,"贵妇造型",["spd"],["atk","spe"]],[67606,"绅士造型",["atk"],["def","spa"]],[67607,"女王造型",["spd"],["def","spa"]],[67608,"歌舞伎造型",["atk"],["spe","spd"]],[67609,"国王造型",["spa"],["spe","def"]]]
@@ -19158,7 +19255,7 @@ if(!el)return
 const n=readLiveFriendOffers().length
 const known=n>0||Array.isArray(helperShared?.getFriendListForLend?.(targetWindow))
 const keptAt=helperShared?.friendListKeptAt?.(targetWindow)||0
-const text=known?`（可借 ${n}${keptAt?`，${new Date(keptAt).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})} 读到的`:""}）`:"（还没读到，打开一次好友页面）"
+const text=known?`（可借 ${n}${keptAt?`，${new Date(keptAt).toLocaleString("zh-CN",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})} 读到的`:""}）`:"（还没读到，打开一次传说区域的配队弹窗就会读）"
 if(el.textContent!==text)el.textContent=text
 }
 
@@ -21903,6 +22000,23 @@ refreshLiveBansForPanel("screen")
 }
 }
 }
+let lendTabRetry=0
+let lendTabTimer=null
+function readFriendsFromTab(){
+const n=helperShared?.readLendTab?.(targetWindow)
+if(n>0){
+lendTabRetry=0
+return
+}
+// 刚登录、好友还没到：隔几秒再看，最多三次
+if(n===0&&!lendTabTimer&&lendTabRetry<3){
+lendTabRetry++
+lendTabTimer=setTimeout(()=>{
+lendTabTimer=null
+if(documentRef.getElementById("evt-pick")?.classList?.contains("open"))syncEvtModal()
+},4000)
+}
+}
 function syncEvtModal(){if(!isModuleEnabled||ugPlanState.applying)return
 const evtPick=documentRef.getElementById("evt-pick")
 if(!evtPick||!evtPick.classList.contains("open")){
@@ -21919,6 +22033,7 @@ bridge.cancelPending("evt","弹窗关闭，停止配队计算")
 }
 return
 }
+if(allowFriendLent)readFriendsFromTab()
 const saveState=readSave()
 const openNow=Date.now()
 if(!lastEvtOpenSig||(currentEvtTrigger&&currentEvtTrigger.at>sessionEvtOpenedAt)){sessionEvtOpenedAt=openNow
