@@ -1,4 +1,4 @@
-# Poke'Catch 辅助工具（泥潭极速版）
+# Poke'Catch Assistant（泥潭极速版）
 
 基于原作者的 [Poke'Catch辅助工具](https://greasyfork.org/scripts/609205) 2.36.3（MIT 许可）修改。战斗模拟、游戏数据和大部分界面都来自原作者，这里不是官方版本。
 
