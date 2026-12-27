@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.1.2
+// @version      1.1.3
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -334,10 +334,26 @@ if(!nodeKeys)return chosen
 const ok=k=>nodeKeys.includes(k)&&!(night&&isDayOnly(k))
 return ok(chosen)?chosen:(WX_TRANSLATE[chosen]||[]).find(ok)||null
 }
-function isMegaChapterActiveAt(gemKey,slot){const eventChance=MEGA_PITY_CONFIG.eventChance
+// 要求下雨 / 下雪的道路团战：当地自然刮出这个天气时也会出现；游走加成期间上一场会延续到下一小时
+const MEGA_CHAPTER_NATURAL={slowbronite:{ch:4,when:"rain",climate:["rain","storm"]},glalitite:{ch:38,when:"snow",climate:["fog","rain","snow"]},sharpedonite:{ch:39,when:"rain",climate:["rain","sun","storm"]}}
+let megaRoamWindows=[]
+function noteMegaRoamBuff(saveState){const roam=saveState?.buffs?.roam
+if(!roam||(roam.side==="from"&&saveState.link?.side==="to")){megaRoamWindows=[]
+return
+}
+megaRoamWindows=[[roam.at??roam.until - 480*60000,roam.until],roam.was].filter(w=>Array.isArray(w)&&w[1]>w[0])
+}
+function isMegaChapterRollAt(gemKey,slot){const eventChance=MEGA_PITY_CONFIG.eventChance
 let streak=0
 while(streak<16&&wxHash(`mraid:${gemKey}|${slot - streak}`)<eventChance)streak++
-return streak%2===1
+if(streak%2===1)return true
+const nat=MEGA_CHAPTER_NATURAL[gemKey]
+return!!nat&&rollSiteWeather(nat.ch,nat.climate,slot,null,false)===nat.when
+}
+function isMegaChapterActiveAt(gemKey,slot){if(isMegaChapterRollAt(gemKey,slot))return true
+const slotMs=MEGA_PITY_CONFIG.slotMs
+const prevStart=(slot - 1)*slotMs
+return megaRoamWindows.some(w=>w[0]<prevStart + slotMs&&w[1]>prevStart)&&isMegaChapterRollAt(gemKey,slot - 1)
 }
 function wildPityFrom(rate){return MEGA_PITY_CONFIG.wildPityFromMap?.[rate]??Math.round(1.5 / rate)
 }
@@ -698,7 +714,7 @@ const fromOffers=listObservedFriendOffers(targetWin,saveState,{includeLocked:tru
 if(fromOffers)return fromOffers
 return saveState?.fl?.copies?.[uidStr]||null
 }
-return{getFriendListForLend,friendListKeptAt,readLendTab,SAVE_KEY,ICON_REV,UI_FONT_FAMILY,RANK_ROMAN,DATA_IMG_RE,SAFE_CSS_VAL_RE,PUSH_SKY_EVERY,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,SHARED_TAG_STYLES,CASINO_H1,CASINO_H2,REGION_END_LEAGUE,ROAM_WEATHER,WX_TRANSLATE,WX_ZH,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,REGULAR_MEGA_BY_ID,MEGA_FORM_ID_SET,REGULAR_MEGA_ELIGIBLE_BASE_ID_SET,isPlainObject,casinoFixedRoll,escHtml,cssEscape,pad2,fmtInt,tasteEffRaw,tasteEffPct,fmtTastePct,formatDamageZh,sleepRaf,dispatchNativePointer,findPcCellWithScroll,readRawSaveString,getZhHansData,getZhHansUiMap,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,ensureZhHansI18n,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather,isMegaChapterActiveAt,wildPityFrom,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,FRIEND_BRIDGE_SYMBOL,FRIEND_GIFT_LEVELS,FRIEND_STAT_BONUS,FRIEND_LOOT_BONUS,FRIEND_LEND_MAX_PER_FRIEND,parisDayKeyAt,getActiveFriendLendUsed,isSpeciesRegionDoneForLend,ensureFriendBridge,getObservedFriendsList,getObservedAcceptedFriendsCount,computeFriendTotalPoints,computeFriendGiftLevel,resolveFriendStatBonus,resolveFriendLootBonus,listObservedFriendOffers,resolveObservedFriendMon
+return{noteMegaRoamBuff,getFriendListForLend,friendListKeptAt,readLendTab,SAVE_KEY,ICON_REV,UI_FONT_FAMILY,RANK_ROMAN,DATA_IMG_RE,SAFE_CSS_VAL_RE,PUSH_SKY_EVERY,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,SHARED_TAG_STYLES,CASINO_H1,CASINO_H2,REGION_END_LEAGUE,ROAM_WEATHER,WX_TRANSLATE,WX_ZH,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,REGULAR_MEGA_BY_ID,MEGA_FORM_ID_SET,REGULAR_MEGA_ELIGIBLE_BASE_ID_SET,isPlainObject,casinoFixedRoll,escHtml,cssEscape,pad2,fmtInt,tasteEffRaw,tasteEffPct,fmtTastePct,formatDamageZh,sleepRaf,dispatchNativePointer,findPcCellWithScroll,readRawSaveString,getZhHansData,getZhHansUiMap,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,ensureZhHansI18n,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather,isMegaChapterActiveAt,wildPityFrom,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,FRIEND_BRIDGE_SYMBOL,FRIEND_GIFT_LEVELS,FRIEND_STAT_BONUS,FRIEND_LOOT_BONUS,FRIEND_LEND_MAX_PER_FRIEND,parisDayKeyAt,getActiveFriendLendUsed,isSpeciesRegionDoneForLend,ensureFriendBridge,getObservedFriendsList,getObservedAcceptedFriendsCount,computeFriendTotalPoints,computeFriendGiftLevel,resolveFriendStatBonus,resolveFriendLootBonus,listObservedFriendOffers,resolveObservedFriendMon
 }
 })()
 const PKC_CURATED_GUIDES_META=(()=>{const FURFROU_TRIMS_RAW=[[676,"自然造型","默认未修剪造型（卡洛斯·巴尔法姆香殿捕获或孵蛋获得）"],[67601,"心形造型",["spe"],["atk","spd"]],[67602,"星形造型",["def"],["spe","spa"]],[67603,"菱形造型",["spa","def"],["atk","spd"]],[67604,"淑女造型",["spe"],["def","spa"]],[67605,"贵妇造型",["spd"],["atk","spe"]],[67606,"绅士造型",["atk"],["def","spa"]],[67607,"女王造型",["spd"],["def","spa"]],[67608,"歌舞伎造型",["atk"],["spe","spd"]],[67609,"国王造型",["spa"],["spe","def"]]]
@@ -735,7 +751,7 @@ const SHOP_EVO_META=[["kings-rock","王者之证","城都·昆虫徽章（或神
 return{FURFROU_TRIMS_RAW,VIVILLON_ZONE_TO_TZ,VIVILLON_PATTERNS_META,UNOWN_FORMS_META,ROTOM_FORMS_META,BURMY_FORMS_META,FLABEBE_FORMS_META,DEERLING_FORMS_META,OTHER_FORMS_META,GENDER_FORMS_META,LEGEND_RIDDLES_META,SHOP_EVO_META
 }
 })()
-const PKC_CORE_DATA_AND_SNAPSHOT=(()=>{const{SAVE_KEY,ICON_REV,DATA_IMG_RE,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,REGION_END_LEAGUE,ROAM_WEATHER,WX_ZH,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,isPlainObject,casinoFixedRoll,escHtml,pad2,fmtInt,tasteEffPct,fmtTastePct,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather:sharedRollSiteWeather,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,getObservedAcceptedFriendsCount,resolveObservedFriendMon}=PKC_HELPER_SHARED
+const PKC_CORE_DATA_AND_SNAPSHOT=(()=>{const{isMegaChapterActiveAt,noteMegaRoamBuff,SAVE_KEY,ICON_REV,DATA_IMG_RE,PUSH_MEGA_PITY,MEGA_PITY_CONFIG,REGION_END_LEAGUE,ROAM_WEATHER,WX_ZH,MEGA_BASE_MAP,REGULAR_MEGA_GEMS,TASTE_ORDER,TASTE_STAT_META,STATUS_MOVE_SLUGS,STATUS_MOVE_ROW_SEL,isPlainObject,casinoFixedRoll,escHtml,pad2,fmtInt,tasteEffPct,fmtTastePct,lookupZhPokemonName,lookupZhMoveName,lookupZhItemName,unpackSaveWireV2,parseSaveJson,wxHash,isNightAt,rollSiteWeather:sharedRollSiteWeather,resolveWildDry,wildGemChance,resolveSpotDry,spotGemChance,resolveTrialDry,trialGemChance,getObservedAcceptedFriendsCount,resolveObservedFriendMon}=PKC_HELPER_SHARED
 const win=typeof unsafeWindow!=="undefined"?unsafeWindow:typeof window!=="undefined"?window:globalThis
 const{VALID_DEX_RANGES,expandIntRanges,WATER_DEX_IDS,ROCK_GROUND_DEX_IDS,DEX_CAP_BASE,DEX_CAP_EXTRA,CHAPTER_WX,MEGA_TRIAL_DEFS,TOWN_TRADES_BY_NAME}=PKC_OFFICIAL_GAME_DATA
 const{FURFROU_TRIMS_RAW,VIVILLON_ZONE_TO_TZ,VIVILLON_PATTERNS_META,UNOWN_FORMS_META,ROTOM_FORMS_META,BURMY_FORMS_META,FLABEBE_FORMS_META,DEERLING_FORMS_META,OTHER_FORMS_META,GENDER_FORMS_META,LEGEND_RIDDLES_META,SHOP_EVO_META}=PKC_CURATED_GUIDES_META
@@ -1434,11 +1450,6 @@ const hasRotomDex=c=>c.inDex(479)
 const readyCastform=c=>c.hasCastformEgg||(c.hasCastformMon&&c.owns(132))
 const mkCond=(id,label,cond,place,req,windows,minCh,extraReady,ownedSpec)=>({key:String(id),id,label,cond,place,req,windows,owned:typeof ownedSpec==="function"?ownedSpec:Array.isArray(ownedSpec)?c=>c.inDex(id)&&[id,...ownedSpec].some(x=>c.owns(x)):c=>c.inDex(id)&&c.owns(id),ready:c=>c.unlocked>=minCh&&(!extraReady||extraReady(c))
 })
-const isMegaChapterActiveAt=(gemKey,slot)=>{const hit=s=>wxHash(`mraid:${gemKey}|${s}`)<0.075
-let streak=0
-while(streak<16&&hit(slot - streak))streak++
-return streak%2===1
-}
 const MEGA_CHAPTER_BY_CH={0:{key:"pidgeotite",at:["Route 1","Route 2"],atZh:["1号道路","2号道路"],when:"gale"},4:{key:"slowbronite",at:["Route 12-13"],atZh:["12-13号道路"],when:"rain"},20:{key:"gyaradosite",at:["Lac Colère"],atZh:["愤怒之湖"],when:"storm"},33:{key:"manectite",at:["Route 110"],atZh:["110号道路"],when:"storm"},35:{key:"altarianite",at:["Route 114"],atZh:["114号道路"],when:"gale"},37:{key:"absolite",at:["Route 120"],atZh:["120号道路"],when:"storm"},38:{key:"glalitite",at:["Sommet du Mont Mémoria"],atZh:["送神山山顶"],when:"snow"},39:{key:"sharpedonite",at:["Route 124"],atZh:["124号道路"],when:"rain"},55:{key:"abomasite",at:["Route 216","Route 217"],atZh:["天冠山（216号道路）","216号道路","217号道路"],when:"blizzard"}}
 const MEGA_CHAPTER_WHEN=Object.fromEntries(Object.values(MEGA_CHAPTER_BY_CH).map(e=>[e.key,e.when]))
 const MEGA_CALM_MAP={storm:"rain",blizzard:"snow"}
@@ -2624,7 +2635,8 @@ return!!document.execCommand?.("copy")
 }
 }
 const VALID_ROAMER_IDS=new Set([243,244,245,380,381,481,641,642])
-function buildRoamMap(S,nowMs){const roamMap=new Map()
+function buildRoamMap(S,nowMs){noteMegaRoamBuff(S)
+const roamMap=new Map()
 const roamCaught=new Set(Array.isArray(S?.roam?.caught)?S.roam.caught:[])
 for(const[idStr,info]of Object.entries(S?.roam?.at||{})){const id= +idStr
 if(!VALID_ROAMER_IDS.has(id)||roamCaught.has(id)||!info||!Number.isInteger(info.ch)||!(info.until>nowMs))continue
@@ -3150,7 +3162,7 @@ const done=hasN&&hasS
 let normText="已获得",normTone="ok",shinyText="已获得",shinyTone="ok",reqNote="",subNote=meta.story||"",hasWait=false,sortValN=Infinity,sortValS=Infinity,sortVal=done?1e9:Infinity
 const fmtSim=(val,unit,soonLim,isWait=false)=>{if(isWait)return{text:"0 次（已在地图待拾取）",tone:"ok"}
 if(val==null)return{text:`>${fmtInt(unit==="次胜利"?MEGA_TRIAL_SIM_LIMIT:MEGA_SIM_LIMIT)} ${unit}`,tone:"muted"}
-return{text:`第 ${fmtInt(val)} ${unit}`,tone:val<=soonLim?"soon":"plain"}
+return{text:unit==="次胜利"?`再赢 ${fmtInt(val)} 次必得`:`第 ${fmtInt(val)} ${unit}`,tone:val<=soonLim?"soon":"plain"}
 }
 if(meta.kind==="wild"){const wildStartK=Math.max(0,Math.floor(+nCounts[meta.tag]||0))
 const sim=meta.sharedKeys?charizardRes[key]:simulateSingleWildDrop(seed,meta.tag,meta.rate,wildStartK,hasN,hasS,resolveWildDry(megaObj,meta.tag,hasN||hasS,wildStartK))
@@ -3213,7 +3225,7 @@ shinyTone=r.tone
 if(meta.alwaysShiny){subNote="普通版剧情获赠；通关后道路天气超级战首领必异色且 100% 掉落。"
 }else if(hasN&&!hasS){subNote=`已获普通石 → 首领必异色 ✨ · 异色连空 ${sim.dryS} 次 · 下次掉率 ${Math.round(sim.curShinyRate*100)}%`
 }else if(!hasN&&!hasS){const nextPct= +((sim.nextBossShiny?sim.curShinyRate:sim.curNormRate)*100).toFixed(1)
-subNote=`下次首领：${sim.nextBossShiny?"✨ 异色":"普通"} · 连空 普通${sim.dryN}/异色${sim.dryS} · 下次掉率 ${nextPct}%（获得普通石后必出异色）`
+subNote=`下次首领：${sim.nextBossShiny?"✨ 异色":"普通"} · 连空 普通${sim.dryN}/异色${sim.dryS} · 下次掉率 ${nextPct}%（获得普通石后必出异色）· 次数从现在算起，中途输一场会变`
 }else if(!hasN&&hasS){subNote=`下次首领：${sim.nextBossShiny?"✨ 异色":"普通"} · 普通连空 ${sim.dryN} 次 · 普通掉率 ${+(sim.curNormRate*100).toFixed(1)}%`
 }else{subNote="普通与异色超级石均已集齐。"
 }
@@ -3364,8 +3376,9 @@ const hasS=ctx.megaStoneFound(def.key,true)
 if(def.alwaysShiny?hasS:hasN&&hasS)continue
 const unlocked=kalosDone&&ctx.unlocked>=def.ch
 const lockReason=!kalosDone?"未通关卡洛斯":ctx.unlocked<def.ch?"地图未解锁":""
-if(isMegaChapterActiveAt(def.key,curSlot)){let endSlot=curSlot + 1
-while(endSlot<curSlot + 4&&isMegaChapterActiveAt(def.key,endSlot))endSlot++
+const roamWx=ctx.roamMap?.get(def.ch)?.wx
+if(isMegaChapterActiveAt(def.key,curSlot)&&!(def.when&&roamWx&&roamWx!==def.when)){let endSlot=curSlot + 1
+while(endSlot<curSlot + 13&&isMegaChapterActiveAt(def.key,endSlot))endSlot++
 const startMs=curSlot*SLOT_MS
 const endMs=endSlot*SLOT_MS
 liveItems.push({...def,hasN,hasS,unlocked,lockReason,startMs,endMs,endText:fmtPoint(endMs,todayStr,true),leftMin:Math.max(1,Math.ceil((endMs - nowMs) / 60000)),monLabel:`${formatDexId(def.megaId)} ${monName(def.megaId)}`
@@ -3376,7 +3389,7 @@ for(let slot=curSlot + 1;slot<=curSlot + 2;slot++){if(!isMegaChapterActiveAt(def
 const startMs=slot*SLOT_MS
 const waitMs=startMs - nowMs
 if(waitMs>0&&waitMs<=30*60000){let endSlot=slot + 1
-while(endSlot<slot + 4&&isMegaChapterActiveAt(def.key,endSlot))endSlot++
+while(endSlot<slot + 13&&isMegaChapterActiveAt(def.key,endSlot))endSlot++
 const endMs=endSlot*SLOT_MS
 soonItems.push({...def,hasN,hasS,unlocked,lockReason,startMs,endMs,startText:fmtPoint(startMs,todayStr,true),endText:fmtPoint(endMs,todayStr,true),waitMin:Math.max(1,Math.ceil(waitMs / 60000)),monLabel:`${formatDexId(def.megaId)} ${monName(def.megaId)}`
 })
@@ -14520,7 +14533,7 @@ return{candidatePool,constraints:{team_size:Math.min(6,candidatePool.length),max
 },meta:{label,capLevel,rank,useTaste}
 }
 }
-const LENT_BORROW_MODES=new Set(["underground","legend","legend_elite","mega_zone","league_elite"])
+const LENT_BORROW_MODES=new Set(["underground","legend","legend_elite","mega_zone","mega_chapter","league_elite"])
 
 function buildCandidatePoolFromSave(saveState,gameData,options={}){const capLevel=Math.max(1,Math.min(100,Math.trunc(Number(options.capLevel)||100)))
 const mode=options.mode||"story_chapter"
@@ -18003,7 +18016,7 @@ let cachedPokemonNamesZh=null
 let appliedNamesRef=null
 let nextRequestId=1
 let cachedMainGameData=null
-const TURBO_ENGINE_ID="e26b54b758bfa"
+const TURBO_ENGINE_ID="e1ddd09fca24a"
 const pendingRequests=new Map()
 function readPokemonNamesZh(){if(cachedPokemonNamesZh)return cachedPokemonNamesZh
 const rawMap=targetWindow?.I18N_DATA?.["zh-Hans"]?.pokemon
@@ -19245,7 +19258,7 @@ const gems=s?.under?.gems||{}
 return`r1:${["exp-candy-s","exp-candy-m","exp-candy-xl","exp-candy-big","rare-candy"].map(k=>+items[k]||0).join(".")}:${Object.keys(gems).sort().map(k=>k + gems[k]).join(".")}:${Math.floor(Math.log2(1 + (+s?.money||0))*2)}`
 }
 const LEND_ALLOW_STORAGE_KEY="pkc_tr_allow_lent_v1"
-const LEND_MODES=new Set(["underground","legend","legend_elite","mega_zone","league_elite"])
+const LEND_MODES=new Set(["underground","legend","legend_elite","mega_zone","mega_chapter","league_elite"])
 let allowFriendLent=true
 try{
 allowFriendLent=targetWindow.localStorage?.getItem?.(LEND_ALLOW_STORAGE_KEY)!=="0"
@@ -30704,7 +30717,8 @@ return[Math.max(0,Math.floor(+rawPair[0]||0)),Math.max(0,Math.floor(+rawPair[1]|
 function megaStoneFound(saveState,stoneKey,isShiny){const[readyCount,usedCount]=readMegaCountPair(saveState,stoneKey,isShiny)
 return readyCount + usedCount>0
 }
-function buildRoamWeatherByChapter(saveState,nowMs){const weatherByChapter=new Map()
+function buildRoamWeatherByChapter(saveState,nowMs){PKC_HELPER_SHARED.noteMegaRoamBuff(saveState)
+const weatherByChapter=new Map()
 const caughtSet=new Set(Array.isArray(saveState?.roam?.caught)?saveState.roam.caught:[])
 for(const[idStr,roamInfo]of Object.entries(saveState?.roam?.at||{})){const speciesId=Number(idStr)
 const weatherKey=ROAM_WEATHER[speciesId]
