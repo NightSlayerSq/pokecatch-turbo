@@ -666,7 +666,7 @@ const wxPresent="wx"in zobj||"weather"in zobj
 const wxVal=zobj.wx!==undefined?zobj.wx:zobj.weather
 const cmKey=typeof zobj.cm==="string"?zobj.cm:typeof zobj.counter==="string"?zobj.counter:""
 const bmKey=typeof zobj.bm==="string"?zobj.bm:typeof zobj.burst==="string"?zobj.burst:""
-const lz={id,region:zobj.r||zobj.region||"",hp:zobj.hp!==undefined&&zobj.hp!==null?Number(zobj.hp):cfg.lzHp,power:pwVal!==undefined&&pwVal!==null?Number(pwVal):cfg.lzPower,hasWeather:wxPresent,weather:wxVal||"",when:zobj.when||"",moon:zobj.moon||"",level:asInt(zobj.level,100),roam:zobj.roam!==undefined?Boolean(zobj.roam):defaultRoam,noElite:Boolean(zobj.noElite),wb:Boolean(zobj.wb),isMegaZone:Boolean(zobj.is_mega),hasChroma:zobj.has_chroma!==undefined?Boolean(zobj.has_chroma):!zobj.wb&&!zobj.noElite,counterMoveIdx:cmKey&&moveKeyToIdx.has(cmKey)?moveKeyToIdx.get(cmKey): -1,burstMoveIdx:bmKey&&moveKeyToIdx.has(bmKey)?moveKeyToIdx.get(bmKey): -1,formKnobs:new Map(),eliteTierOverrides:new Map(),eliteFormOverrides:new Map()
+const lz={id,region:zobj.r||zobj.region||"",hp:zobj.hp!==undefined&&zobj.hp!==null?Number(zobj.hp):cfg.lzHp,power:pwVal!==undefined&&pwVal!==null?Number(pwVal):cfg.lzPower,hasWeather:wxPresent,weather:wxVal||"",when:zobj.when||"",moon:zobj.moon||"",level:asInt(zobj.level,100),roam:zobj.roam!==undefined?Boolean(zobj.roam):defaultRoam,noElite:Boolean(zobj.noElite),wb:Boolean(zobj.wb),isMegaZone:Boolean(zobj.is_mega),hasChroma:zobj.has_chroma!==undefined?Boolean(zobj.has_chroma):!zobj.wb&&!zobj.noElite,counterMoveIdx:cmKey&&moveKeyToIdx.has(cmKey)?moveKeyToIdx.get(cmKey): -1,burstMoveIdx:bmKey&&moveKeyToIdx.has(bmKey)?moveKeyToIdx.get(bmKey): -1,formKnobs:new Map(),eliteTierOverrides:new Map(),eliteFormOverrides:new Map(),typeDamage:zobj.wd&&typeof zobj.wd==="object"?Object.entries(zobj.wd).map(([tn,v])=>[parseType(tn),Number(v)]):null
 }
 const ekObj=zobj.ek||zobj.elite_knobs
 if(ekObj&&typeof ekObj==="object"){for(const[tk,tv]of Object.entries(ekObj)){if(tv&&typeof tv==="object")lz.eliteTierOverrides.set(Number(tk),readKnobs(tv))
@@ -1268,15 +1268,17 @@ function resolveWeatherDamage(gd,b){const mults=new Float64Array(NUM_TYPES)
 mults.fill(1.0)
 let isNight=b.isNight
 let weather=b.weather
+let zoneDmg=null
 if(b.zoneId>0){let lz=gd.legendZones.get(b.zoneId)||null
 if(!lz){const mapped=gd.formToZoneId.get(b.zoneId)
 if(mapped!==undefined)lz=gd.legendZones.get(mapped)||null
 }
-if(lz){if(!b.hasWeather&&lz.hasWeather)weather=lz.weather
+if(lz){zoneDmg=lz.typeDamage;if(!b.hasWeather&&lz.hasWeather)weather=lz.weather
 if(!b.hasIsNight&&(lz.when==="night"||lz.moon.length>0))isNight=true
 }
 }
 if(b.hasCustomWeatherDmg&&b.customWeatherDmg){mults.set(b.customWeatherDmg)
+}else if(zoneDmg){for(const[tid,v]of zoneDmg)mults[tid]=v
 }else if(weather){const wm=gd.cfg.weatherDamage.get(weather)
 if(wm)mults.set(wm)
 }
