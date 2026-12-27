@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.0.5
+// @version      1.0.6
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -20940,6 +20940,13 @@ refreshLiveBansForPanel("evt")
 return panel
 }
 const BLOCK_ZH={atk:"攻击",def:"防御",spa:"特攻",spd:"特防",spe:"速度"}
+const BLOCK_COLOR_ZH={atk:"红色",def:"黄色",spa:"蓝色",spd:"绿色",spe:"粉红色"}
+const groupBlocks=list=>[...new Set(list.map(x=>x[0]))].map(how=>`${how}：${list.filter(x=>x[0]===how).map(x=>x[1]).join("、")}`).join("；")
+// 这只该喂哪种方块：主攻能力（和计算里用的一样）
+function mainBlockStat(id){
+const stats=bridge.getMainGameData()?.getSpecies?.(id)?.stats
+return stats?((stats.atk||0)>=(stats.spa||0)?"atk":"spa"):""
+}
 function buildOwnMaxHtml(rec,saveState,gameData,moveNamesZh){
 const rate=(Number(rec?.win_rate)||0)*100
 if(!(rate>0))return`<section class="pkc-tr-global"><div class="pkc-tr-hint">用你现有的宝可梦全部练满也还打不过这一档，需要先抓新的宝可梦。</div></section>`
@@ -20952,7 +20959,7 @@ const own=live.get(String(mon.source_uid||String(mon.uid||"").replace(/:unequip$
 const tags=[]
 if(own){
 const main=Object.entries(mon.taste?.up||{}).sort((a,b)=>b[1] - a[1])[0]
-if(main&&main[1]>=25&&!((Number(own.taste?.up?.[main[0]])||0)>=24.5))tags.push(`<span class="pkc-tr-tag is-growth">方块喂满${BLOCK_ZH[main[0]]||""}</span>`)
+if(main&&main[1]>=25&&!((Number(own.taste?.up?.[main[0]])||0)>=24.5))tags.push(`<span class="pkc-tr-tag is-growth">喂满${BLOCK_COLOR_ZH[main[0]]||""}方块（${BLOCK_ZH[main[0]]||""}）</span>`)
 }
 for(const key of Array.isArray(mon.ban)?mon.ban:[])if(!(own?.ban||[]).includes(key))tags.push(`<span class="pkc-tr-tag is-ban">禁:${esc(moveNamesZh[key]||key)}</span>`)
 let html=buildMonCardHtml(mon,idx,{
@@ -22548,6 +22555,8 @@ return rows.map((alt,idx)=>{
 let toTrain=0
 let missing=0
 const bans=[]
+const blocks=[]
+const unfed=[]
 const cells=alt.team.map(mon=>{
 const uid=String(mon.source_uid||String(mon.uid||"").replace(/:unequip$/,""))
 let live=ctx.live.get(uid)
@@ -22579,7 +22588,13 @@ const up=[]
 if(mon.rank>(Number(live.rank)||0))up.push(`${ROMAN_RANK[mon.rank]}阶${mon.level}级`)
 else if(mon.level>(Number(live.level)||1))up.push(`${mon.level}级`)
 const main=Object.entries(mon.taste?.up||{}).sort((x,y)=>y[1] - x[1])[0]
-if(main&&main[1]>=25&&!((Number(live.taste?.up?.[main[0]])||0)>=24.5))up.push(up.length?"+方块":"喂满方块")
+if(main&&main[1]>=25&&!((Number(live.taste?.up?.[main[0]])||0)>=24.5)){
+up.push(`${BLOCK_ZH[main[0]]||""}方块`)
+blocks.push([`${!live.taste?.h?"先喂彩虹，再":live.taste.h===main[0]?"讨厌这项，先喂彩虹重抽，再":""}喂满${BLOCK_COLOR_ZH[main[0]]||""}（${BLOCK_ZH[main[0]]||""}）`,monName(mon.id)])
+}else if(!theory&&!live.taste?.h&&alt.win_rate<0.995){
+const stat=mainBlockStat(mon.id)
+if(stat)unfed.push([`${BLOCK_COLOR_ZH[stat]}（${BLOCK_ZH[stat]}）`,monName(mon.id)])
+}
 if(up.length){
 note=up.join("\n")
 cls=" is-need"
@@ -22596,7 +22611,7 @@ const plainTag=lent||!live
 return`<${plainTag?"span":"button type=\"button\""} class="pkc-mz-mon${cls}"${plainTag?"":` data-detail-uid="${esc(String(live.uid))}"`} title="${esc(name)}${lent?"（好友借出）":""}"><img class="pkc-tr-spr" src="${art.still}" data-fb="${art.fb}" alt=""><span class="pkc-mz-nm">${esc(name)}</span><span class="pkc-mz-nt">${esc(note)}</span></${plainTag?"span":"button"}>`
 }).join("")
 const rate=alt.win_rate*100
-return`<div class="pkc-mz-row"><div class="pkc-mz-hd"><b>第 ${idx + 1} 队</b><span class="pkc-mz-rate${rate>=80?" is-good":rate<30?" is-bad":""}">${rate.toFixed(1)}%</span>${ready?"":`<span class="pkc-tr-hint">${[missing?`缺 ${missing} 只`:"",toTrain?`要练 ${toTrain} 只`:""].filter(Boolean).join("，")||"不用再练"}</span>`}</div><div class="pkc-mz-six">${cells}</div>${bans.length?`<div class="pkc-tr-hint">记得禁招：${esc(bans.join("；"))}</div>`:""}</div>`
+return`<div class="pkc-mz-row"><div class="pkc-mz-hd"><b>第 ${idx + 1} 队</b><span class="pkc-mz-rate${rate>=80?" is-good":rate<30?" is-bad":""}">${rate.toFixed(1)}%</span>${ready?"":`<span class="pkc-tr-hint">${[missing?`缺 ${missing} 只`:"",toTrain?`要练 ${toTrain} 只`:""].filter(Boolean).join("，")||"不用再练"}</span>`}</div><div class="pkc-mz-six">${cells}</div>${blocks.length?`<div class="pkc-tr-hint">方块 ${esc(groupBlocks(blocks))}</div>`:""}${unfed.length?`<div class="pkc-tr-hint">还没吃过彩虹方块，喂了一般还能更强（没算进胜率）：${esc(groupBlocks(unfed))}。先喂彩虹，要是正好讨厌这项，就再喂一个彩虹重抽</div>`:""}${bans.length?`<div class="pkc-tr-hint">记得禁招：${esc(bans.join("；"))}</div>`:""}</div>`
 }).join("")
 }
 const ROMAN_RANK=["","I","II","III","IV","V"]
