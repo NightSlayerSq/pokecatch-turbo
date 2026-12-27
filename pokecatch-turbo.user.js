@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.0.7
+// @version      1.1.0
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -18406,6 +18406,106 @@ if(turbo.tries++<20)targetWindow.setTimeout(()=>{
 if(turbo.state==="none")turboSend("reconnect")
 },3000)
 }
+// 这段在扩展的沙盒里运行：开两组线程，一组给手动计算，一组给提前计算
+function turboHost(boot, send) {
+const engineUrl = URL.createObjectURL(new Blob([boot.engine], { type: "text/javascript" }))
+const cores = Math.max(1, Math.floor(navigator.hardwareConcurrency || 2))
+const HELPERS = { fg: Math.min(12, Math.max(0, cores - 1)), bg: Math.min(6, Math.max(0, Math.floor(cores / 2) - 1)) }
+const IDLE_MS = { fg: 180000, bg: 45000 }
+
+// 类型数组经过扩展通道会变成普通对象，先转成数组
+const pack2 = value => JSON.stringify(value, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v))
+
+class Lane {
+  constructor(kind, session, pack) {
+    this.kind = kind
+    this.session = session
+    this.pack = pack
+    this.jobs = new Map()
+    this.primary = null
+    this.helpers = []
+    this.idle = 0
+  }
+
+  start() {
+    if (this.primary) return
+    const primary = (this.primary = new Worker(engineUrl))
+    this.fresh = true
+    primary.onmessage = ev => {
+      const d = ev.data || {}
+      if (!this.jobs.has(d.reqId)) return
+      if (d.type !== "progress") this.jobs.delete(d.reqId)
+      this.session.send({ t: "msg", data: d })
+      if (!this.jobs.size) this.rest()
+    }
+    primary.onerror = err => {
+      const ids = [...this.jobs.keys()]
+      this.stop()
+      this.jobs.clear()
+      for (const id of ids) this.session.send({ t: "crash", id, error: String(err?.message || "线程出错") })
+    }
+    for (let i = 0; i < HELPERS[this.kind]; i++) {
+      const helper = new Worker(engineUrl)
+      const link = new MessageChannel()
+      helper.postMessage({ action: "help", port: link.port1, packJson: this.pack }, [link.port1])
+      primary.postMessage({ action: "attach", port: link.port2 }, [link.port2])
+      this.helpers.push(helper)
+    }
+  }
+
+  run(msg) {
+    clearTimeout(this.idle)
+    this.start()
+    this.jobs.set(msg.reqId, msg)
+    this.post(msg)
+  }
+
+  post(msg) {
+    const extra = this.fresh ? { packJson: this.pack } : {}
+    this.fresh = false
+    this.primary.postMessage({ ...msg, ...extra, pokemonNamesZh: this.session.names || null })
+  }
+
+  cancel(id) {
+    if (!this.jobs.delete(id)) return
+    // 线程正忙着算不要的东西，直接换一组新的，剩下的任务重发
+    this.stop()
+    this.start()
+    for (const msg of this.jobs.values()) this.post(msg)
+    if (!this.jobs.size) this.rest()
+  }
+
+  rest() {
+    clearTimeout(this.idle)
+    this.idle = setTimeout(() => { if (!this.jobs.size) this.stop() }, IDLE_MS[this.kind])
+  }
+
+  stop() {
+    clearTimeout(this.idle)
+    this.primary?.terminate()
+    for (const h of this.helpers) h.terminate()
+    this.primary = null
+    this.helpers = []
+  }
+}
+
+const session = { names: null, send: msg => send(pack2(msg)) }
+const lanes = { fg: new Lane("fg", session, boot.pack), bg: new Lane("bg", session, boot.pack) }
+setInterval(() => {
+  if (lanes.fg.jobs.size || lanes.bg.jobs.size) session.send({ t: "alive" })
+}, 2000)
+session.send({ t: "ready", engine: boot.id, threads: HELPERS.fg + 1, version: boot.version })
+return raw => {
+  const msg = JSON.parse(raw)
+  if (msg.t === "names") session.names = msg.names
+  else if (msg.t === "run") lanes[msg.lane === "bg" ? "bg" : "fg"].run(msg.data)
+  else if (msg.t === "cancel") for (const lane of Object.values(lanes)) lane.cancel(msg.id)
+  else if (msg.t === "warm") {
+    lanes.fg.start()
+    if (!lanes.fg.jobs.size) lanes.fg.rest()
+  }
+}
+}
 function connectTurbo(){
 if(typeof targetWindow.MessageChannel!=="function"||typeof targetWindow.postMessage!=="function")return
 const link=new targetWindow.MessageChannel()
@@ -18418,6 +18518,11 @@ msg=JSON.parse(ev.data)
 return
 }
 turbo.lastSeen=Date.now()
+if(msg.t==="shell"){
+// 扩展只是个空壳，计算代码每次由脚本传过去，所以脚本更新后扩展不用换
+turboSend({t:"boot",id:TURBO_ENGINE_ID,host:String(turboHost),engine:workerSource,pack:typeof packJson==="string"?packJson:JSON.stringify(packJson)})
+return
+}
 if(msg.t==="ready"){
 turbo.engine=msg.engine
 turbo.threads=msg.threads

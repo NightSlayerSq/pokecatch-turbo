@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PokeCatch 计算加速",
-  "version": "1.0.2",
-  "description": "给 Poke'Catch 辅助脚本提供多线程计算。只在本机计算，不联网。",
+  "version": "2.0.0",
+  "description": "给 Poke'Catch 辅助脚本提供多线程计算。计算代码由油猴脚本提供，装一次就行。只在本机计算，不联网。",
   "minimum_chrome_version": "116",
   "permissions": ["offscreen"],
   "background": { "service_worker": "sw.js" },
@@ -13,5 +13,9 @@
       "run_at": "document_start"
     }
   ],
+  "sandbox": { "pages": ["box.html"] },
+  "content_security_policy": {
+    "sandbox": "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'"
+  },
   "icons": { "128": "icon128.png" }
 }
