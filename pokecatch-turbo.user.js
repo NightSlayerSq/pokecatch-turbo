@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.1.0
+// @version      1.1.1
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -539,8 +539,10 @@ const old=before.find(f=>f?.uid===friend.uid)
 if(old?.name)friend.name=old.name
 for(const mon of friend.lend){
 count++
-const taste=old?.lend?.find?.(m=>String(m?.u)===mon.u)?.taste
+const known=old?.lend?.find?.(m=>String(m?.u)===mon.u)
+const taste=known?.taste
 if(taste&&!mon.taste)mon.taste=taste
+if(mon.shiny&&known?.sb>=0&&!(mon.sb>=0))mon.sb=known.sb
 }
 }
 const changed=JSON.stringify(list)!==JSON.stringify(state.list)
@@ -651,7 +653,7 @@ if(!includeLocked&&targetWin.FriendLend?.lock?.(m))continue
 const fb=Number(targetWin.FriendLend?.lootBonus?.(m))||0
 const fromUid=String(m.lent?.from||"")
 const statMult=resolveFriendStatBonus(targetWin,saveState,fromUid,m.statMult)
-out.push({uid:String(m.uid),id:m.id,level:Math.max(1,Math.min(100,Math.floor(+m.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),shiny:Boolean(m.shiny),...(m.taste&&m.taste.h?{taste:{h:String(m.taste.h),up:{...(m.taste.up||{})}}}:{}),lent:m.lent?{...m.lent}:{from:fromUid,name:"",u:""},lootBonus:fb,statMult,from:fromUid,is_lent:true
+out.push({uid:String(m.uid),id:m.id,level:Math.max(1,Math.min(100,Math.floor(+m.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+m.rank||0))),shiny:Boolean(m.shiny),...(m.shiny&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),...(m.taste&&m.taste.h?{taste:{h:String(m.taste.h),up:{...(m.taste.up||{})}}}:{}),lent:m.lent?{...m.lent}:{from:fromUid,name:"",u:""},lootBonus:fb,statMult,from:fromUid,is_lent:true
 })
 }
 return out
@@ -681,7 +683,7 @@ const isLocked=!isSpeciesRegionDoneForLend(raw.id,saveState)||Boolean(used[uid])
 if(!includeLocked&&isLocked)continue
 const copyObj=isPlainObject(copies[uid])?copies[uid]:null
 const taste=sanitizeObservedTaste(raw.taste)||sanitizeObservedTaste(copyObj?.taste)
-out.push({...(copyObj||{}),uid,id:raw.id,level:Math.max(1,Math.min(100,Math.floor(+raw.level||1))),rank:raw.rank>=1&&raw.rank<=5?Math.floor(+raw.rank):0,shiny:Boolean(raw.shiny),...(taste?{taste}:{}),lent:{from:fromUid,name:String(friendObj.name||""),u:String(raw.u)},lootBonus,statMult,from:fromUid,is_lent:true
+out.push({...(copyObj||{}),uid,id:raw.id,level:Math.max(1,Math.min(100,Math.floor(+raw.level||1))),rank:raw.rank>=1&&raw.rank<=5?Math.floor(+raw.rank):0,shiny:Boolean(raw.shiny),...(raw.shiny&&raw.sb>=0?{sb:Math.min(20,Math.floor(+raw.sb))}:{}),...(taste?{taste}:{}),lent:{from:fromUid,name:String(friendObj.name||""),u:String(raw.u)},lootBonus,statMult,from:fromUid,is_lent:true
 })
 }
 }
@@ -14564,7 +14566,6 @@ if(!species||species.isLegendOrMythical())continue
 const baseId=baseSpeciesId(offer.id,gameData)
 if(SHINY_DEX_LEGEND_EXCL.has(baseId)||!isRegionClearedBySave(saveState,speciesRegion(baseId),options.catalog))continue
 seenLent.add(uid)
-const lentMult=Number(offer.stat_mult??offer.statMult)
 const lentName=String(offer.friend_name||offer.lent?.name||"").trim()
 const lentLevel=Math.max(1,Math.min(100,Math.floor(+offer.level||1)))
 const lentRank=Math.max(0,Math.min(5,Math.floor(+offer.rank||0)))
@@ -14574,9 +14575,8 @@ candidatePool.push({
 id:offer.id,
 level:Math.min(capLevel,lentLevel),
 shiny:Boolean(offer.shiny),
-shiny_bonus:lentShinyBonus,
+shiny_bonus:mode==="underground"?(shinyBonuses[speciesRegion(baseId)]??0):offer.sb>=0?offer.sb / 100:lentShinyBonus,
 rank:lentRank,
-...(lentMult>0&&Math.abs(lentMult - 1)>1e-6?{stat_mult:lentMult}:{}),
 ...(offer.taste&&offer.taste.h?{taste:{h:String(offer.taste.h),up:{...(offer.taste.up||{})}}}:{}),
 ban:[],
 uid,
@@ -15108,7 +15108,7 @@ seenFriendUids.add(uid)
 const fMult=Number(offer.stat_mult??offer.statMult)>0?Number(offer.stat_mult??offer.statMult):1
 const fTaste=offer.taste&&typeof offer.taste==="object"&&offer.taste.h?{h:String(offer.taste.h),up:offer.taste.up&&typeof offer.taste.up==="object"?{...offer.taste.up}:{}}:undefined
 const friendName=String(offer.friend_name||offer.lent?.name||"").trim()
-friendPool.push({uid,source_uid:uid,id:offer.id,level:Math.max(1,Math.min(100,Math.floor(+offer.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+offer.rank||0))),shiny:Boolean(offer.shiny),shiny_bonus:fixedNonOwnedShinyBonus,...(Math.abs(fMult - 1)>1e-6?{stat_mult:fMult}:{}),...(fTaste?{taste:fTaste}:{}),...(fid?{from:fid}:{}),...(friendName?{friend_name:friendName}:{}),is_lent:true,ban:[]
+friendPool.push({uid,source_uid:uid,id:offer.id,level:Math.max(1,Math.min(100,Math.floor(+offer.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+offer.rank||0))),shiny:Boolean(offer.shiny),shiny_bonus:offer.sb>=0?offer.sb / 100:fixedNonOwnedShinyBonus,...(Math.abs(fMult - 1)>1e-6?{stat_mult:fMult}:{}),...(fTaste?{taste:fTaste}:{}),...(fid?{from:fid}:{}),...(friendName?{friend_name:friendName}:{}),is_lent:true,ban:[]
 })
 liveBansByUid[uid]=[]
 }
@@ -16158,7 +16158,7 @@ if(!mon||!Number.isInteger(mon.id)||mon.id<=0)return null
 const isLent=Boolean(mon.lent||mon.is_lent||isFriendUid)
 const baseId=baseSpeciesId(mon.id,gameData)
 const monRegion=speciesRegion(baseId)
-const shinyBonus=isLent?fixedNonOwnedShinyBonus:(shinyBonuses[monRegion]??0)
+const shinyBonus=(shinyBonuses[monRegion]??0)
 if(isLent){const fb=getUgLootBonusFromFriend(mon)
 if(fb>lootBonus)lootBonus=fb
 }
@@ -16406,7 +16406,7 @@ const baseId=baseSpeciesId(mon.id,gameData)
 const monRegion=speciesRegion(baseId)
 const taste=mon.taste&&typeof mon.taste==="object"&&mon.taste.h?{h:String(mon.taste.h),up:mon.taste.up&&typeof mon.taste.up==="object"?{...mon.taste.up}:{}}:undefined
 const curXp=isLent?0:Math.max(0,Math.floor(+mon.xp||0))
-return{uid,source_uid:uid,id:mon.id,level:Math.max(1,Math.min(100,Math.floor(+mon.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+mon.rank||0))),...(curXp>0?{xp:curXp}:{}),shiny:Boolean(mon.shiny),shiny_bonus:isLent?fixedNonOwnedShinyBonus:(shinyBonuses[monRegion]??0),...(isLent?{is_lent:true,loot_bonus:getUgLootBonusFromFriend(mon),from:extractLentFriendId(uid,mon)}:{}),taste,ban:isLent?[]:[...(liveBansByUid[uid]||[])]
+return{uid,source_uid:uid,id:mon.id,level:Math.max(1,Math.min(100,Math.floor(+mon.level||1))),rank:Math.max(0,Math.min(5,Math.floor(+mon.rank||0))),...(curXp>0?{xp:curXp}:{}),shiny:Boolean(mon.shiny),shiny_bonus:(shinyBonuses[monRegion]??0),...(isLent?{is_lent:true,loot_bonus:getUgLootBonusFromFriend(mon),from:extractLentFriendId(uid,mon)}:{}),taste,ban:isLent?[]:[...(liveBansByUid[uid]||[])]
 }
 }
 const flSameDay=!saveState?.fl?.day||saveState.fl.day===quota.todayKey
@@ -17991,7 +17991,7 @@ let cachedPokemonNamesZh=null
 let appliedNamesRef=null
 let nextRequestId=1
 let cachedMainGameData=null
-const TURBO_ENGINE_ID="e9aaa128a1c82"
+const TURBO_ENGINE_ID="ec2ec5dc7028c"
 const pendingRequests=new Map()
 function readPokemonNamesZh(){if(cachedPokemonNamesZh)return cachedPokemonNamesZh
 const rawMap=targetWindow?.I18N_DATA?.["zh-Hans"]?.pokemon
@@ -19242,7 +19242,7 @@ function readLendOffersFor(spec){
 return allowFriendLent&&LEND_MODES.has(spec?.mode)?readLiveFriendOffers():[]
 }
 function lendOffersSig(spec){
-return readLendOffersFor(spec).map(o=>`${o.uid}/${o.id}/${o.level}/${o.rank}/${o.shiny?1:0}/${Number(o.statMult||1).toFixed(2)}`).sort().join(",")
+return readLendOffersFor(spec).map(o=>`${o.uid}/${o.id}/${o.level}/${o.rank}/${o.shiny?1:0}${o.sb>=0?"+"+o.sb:""}/${Number(o.statMult||1).toFixed(2)}`).sort().join(",")
 }
 
 // 记住每一关算出过的最好阵容，下次从它出发搜索
