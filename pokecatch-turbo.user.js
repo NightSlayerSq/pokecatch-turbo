@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.1.6
+// @version      1.1.7
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
 // @license      MIT
 // @match        https://pokecatch-online.app/*
@@ -16,7 +16,7 @@
 // prettier-ignore
 ;(() => {
 "use strict"
-const PKC_OFFICIAL_GAME_DATA=(()=>{const OFFICIAL_BUILD="4683d5b759"
+const PKC_OFFICIAL_GAME_DATA=(()=>{const OFFICIAL_BUILD="ab134b0fa7"
 const OFFICIAL_CONTRACT_FP={"schema":1,"saveWire":"1dbff8c1b2a37e","combat":"1180cca3420113","megaAndModes":"028dcb38ce81e7","domAnchors":{"team_apply":true,"auto_grow":true,"mega_farm":true,"casino_auto":true,"badge_polish":true,"unmega":true}}
 const OFFICIAL_ICON_REV="?i=2012"
 const MEGA_BASE_MAP={"70031":3,"70061":6,"70062":6,"70091":9,"70151":15,"70181":18,"70651":65,"70801":80,"70941":94,"71151":115,"71271":127,"71301":130,"71421":142,"71501":150,"71502":150,"71811":181,"72081":208,"72121":212,"72141":214,"72291":229,"72481":248,"72541":254,"72571":257,"72601":260,"72821":282,"73021":302,"73031":303,"73061":306,"73081":308,"73101":310,"73191":319,"73231":323,"73341":334,"73541":354,"73591":359,"73621":362,"73731":373,"73761":376,"73801":380,"73811":381,"73821":382,"73831":383,"73841":384,"74281":428,"74451":445,"74481":448,"74601":460,"74751":475,"75311":531,"77191":719}
@@ -19879,7 +19879,7 @@ targetWindow.localStorage?.setItem?.(FOLD_STORAGE_KEY,JSON.stringify(folds))
 }catch{}
 }
 let screenCollapsed=Boolean(folds.screen)
-let evtCollapsed=Boolean(folds.evt)
+let evtCollapsed=false
 let towerCollapsed=Boolean(folds.tower)
 let screenBansDirty=false
 let towerBansDirty=false
@@ -23004,6 +23004,7 @@ if(!evtPick||!evtPick.classList.contains("open")){
 autoRunLeft("evt")
 hideUgStartTip(documentRef.getElementById("pkc-ug-evt-start-tip"))
 if(lastEvtOpenSig||sessionEvtTrigger){lastEvtOpenSig=""
+evtCollapsed=false
 lastEvtPartySig=""
 sessionEvtTrigger=null
 currentEvtTrigger=null
