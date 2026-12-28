@@ -1,6 +1,6 @@
 # Poke'Catch Assistant（泥潭极速版）
 
-**3.0.0 起已经和[泥潭版](https://github.com/NightSlayerSq/pokecatch-helper)合并，两边是同一个脚本。新安装请直接去泥潭版。**
+**1.0 起已经和[泥潭版](https://github.com/NightSlayerSq/pokecatch-helper)合并，两边是同一个脚本。新安装请直接去泥潭版。**
 
 已经装了极速版的不用动，这里会继续同步更新，拓展也不用重新下载。油猴里泥潭版和极速版只开一个就行。
 
