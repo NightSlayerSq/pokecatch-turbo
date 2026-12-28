@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      1.1.7
-// @description  基于「Poke'Catch辅助工具」2.36.3 修改；配合扩展多线程计算，打开页面自动出推荐阵容
+// @version      3.0.0
+// @description  基于「Poke'Catch辅助工具」2.36.3 修改；电脑上可以另装加速拓展
 // @license      MIT
 // @match        https://pokecatch-online.app/*
 // @match        https://*.pokecatch-online.pages.dev/*
@@ -10,14 +10,37 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        unsafeWindow
-// @downloadURL https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo.user.js
-// @updateURL https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo.user.js
+// @downloadURL  https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo.user.js
+// @updateURL    https://github.com/NightSlayerSq/pokecatch-turbo/raw/main/pokecatch-turbo.user.js
 // ==/UserScript==
 // prettier-ignore
 ;(() => {
 "use strict"
-const PKC_OFFICIAL_GAME_DATA=(()=>{const OFFICIAL_BUILD="ab134b0fa7"
-const OFFICIAL_CONTRACT_FP={"schema":1,"saveWire":"1dbff8c1b2a37e","combat":"1180cca3420113","megaAndModes":"028dcb38ce81e7","domAnchors":{"team_apply":true,"auto_grow":true,"mega_farm":true,"casino_auto":true,"badge_polish":true,"unmega":true}}
+// 同时装了两份（比如泥潭版和极速版都开着）时，只让先启动的那份工作
+const PKC_RUN_MARK="pkc-assistant-here"
+if(!document.dispatchEvent(new Event(PKC_RUN_MARK,{cancelable:true}))){
+const tell=()=>{
+if(document.getElementById("pkc-dup-bar"))return
+const bar=document.createElement("div")
+bar.id="pkc-dup-bar"
+bar.setAttribute("role","status")
+bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:10px;max-width:min(680px,calc(100vw - 24px));box-sizing:border-box;padding:9px 12px;border-radius:10px;font:600 13px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#f4f6fb;background:#4a3a12;border:1px solid #d6a93a;box-shadow:0 6px 24px rgba(0,0,0,.45)'
+const text=document.createElement("span")
+text.textContent="油猴里同时开着泥潭版和极速版，两个现在是同一个脚本，请关掉其中一个。"
+const close=document.createElement("button")
+close.type="button"
+close.textContent="知道了"
+close.style.cssText="flex:none;font:inherit;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:7px;padding:4px 10px;cursor:pointer"
+close.addEventListener("click",()=>bar.remove())
+bar.append(text,close)
+document.body.appendChild(bar)
+}
+document.readyState==="loading"?document.addEventListener("DOMContentLoaded",tell,{once:true}):tell()
+return
+}
+document.addEventListener(PKC_RUN_MARK,ev=>ev.preventDefault())
+const PKC_OFFICIAL_GAME_DATA=(()=>{const OFFICIAL_BUILD="fcec65bbe0"
+const OFFICIAL_CONTRACT_FP={"schema":1,"saveWire":"1dbff8c1b2a37e","combat":"1180cca3420113","megaAndModes":"09490004c7186c","domAnchors":{"team_apply":true,"auto_grow":true,"mega_farm":true,"casino_auto":true,"badge_polish":true,"unmega":true}}
 const OFFICIAL_ICON_REV="?i=2012"
 const MEGA_BASE_MAP={"70031":3,"70061":6,"70062":6,"70091":9,"70151":15,"70181":18,"70651":65,"70801":80,"70941":94,"71151":115,"71271":127,"71301":130,"71421":142,"71501":150,"71502":150,"71811":181,"72081":208,"72121":212,"72141":214,"72291":229,"72481":248,"72541":254,"72571":257,"72601":260,"72821":282,"73021":302,"73031":303,"73061":306,"73081":308,"73101":310,"73191":319,"73231":323,"73341":334,"73541":354,"73591":359,"73621":362,"73731":373,"73761":376,"73801":380,"73811":381,"73821":382,"73831":383,"73841":384,"74281":428,"74451":445,"74481":448,"74601":460,"74751":475,"75311":531,"77191":719}
 const REGULAR_MEGA_GEMS=[["venusaurite",70031,3],["charizardite-x",70061,6],["charizardite-y",70062,6],["blastoisinite",70091,9],["beedrillite",70151,15],["pidgeotite",70181,18],["alakazite",70651,65],["slowbronite",70801,80],["gengarite",70941,94],["kangaskhanite",71151,115],["pinsirite",71271,127],["gyaradosite",71301,130],["aerodactylite",71421,142],["ampharosite",71811,181],["steelixite",72081,208],["scizorite",72121,212],["heracronite",72141,214],["houndoominite",72291,229],["tyranitarite",72481,248],["sceptilite",72541,254],["blazikenite",72571,257],["swampertite",72601,260],["gardevoirite",72821,282],["sablenite",73021,302],["mawilite",73031,303],["aggronite",73061,306],["medichamite",73081,308],["manectite",73101,310],["sharpedonite",73191,319],["cameruptite",73231,323],["altarianite",73341,334],["banettite",73541,354],["absolite",73591,359],["glalitite",73621,362],["salamencite",73731,373],["metagrossite",73761,376],["lopunnite",74281,428],["garchompite",74451,445],["lucarionite",74481,448],["abomasite",74601,460],["galladite",74751,475],["audinite",75311,531]]
@@ -19878,9 +19901,18 @@ try{
 targetWindow.localStorage?.setItem?.(FOLD_STORAGE_KEY,JSON.stringify(folds))
 }catch{}
 }
-let screenCollapsed=Boolean(folds.screen)
+// 连上拓展就自动算，没连上就留着按钮自己点
+const turboOn=()=>bridge.turboInfo?.()?.state==="on"
+const autoText=text=>turboOn()?String(text||"").replace("请点击按钮重新计算","正在重新计算"):String(text||"")
+let screenCollapsed=folds.screen??true
 let evtCollapsed=false
-let towerCollapsed=Boolean(folds.tower)
+let towerCollapsed=folds.tower??true
+function applyAutoFolds(){
+if(!turboOn())return
+if(folds.screen===undefined)screenCollapsed=false
+if(folds.tower===undefined)towerCollapsed=false
+if(folds.ug===undefined)ugPlanCollapsed=false
+}
 let screenBansDirty=false
 let towerBansDirty=false
 let evtBansDirty=false
@@ -19905,7 +19937,7 @@ function markPanelSettingsChanged(kind,customNotice=""){const slotState=stateMap
 if(!slotState)return
 slotState.settingsSeq=(slotState.settingsSeq||0) + 1
 if(slotState.result||slotState.loading){slotState.settingsDirty=true
-slotState.dirtyNotice=customNotice||"设置已更改，正在重新计算。"
+slotState.dirtyNotice=customNotice||"设置已更改，请点击按钮重新计算。"
 }
 if(kind==="screen")lastScreenRenderSig=""
 else if(kind==="tower")lastTowerRenderSig=""
@@ -19927,13 +19959,13 @@ return Boolean(root&&(!host||host.classList.contains("active")))
 }
 function scheduleAutoRun(kind){
 const auto=autoRun[kind]
-if(!auto||!panelShowing(kind))return
+if(!turboOn()||!auto||!panelShowing(kind))return
 const wanted=autoRunKey(kind)
 if(!wanted||wanted===auto.key)return
 targetWindow.clearTimeout(auto.timer)
 auto.timer=targetWindow.setTimeout(()=>{
 const key=autoRunKey(kind)
-if(!key||key===auto.key||!panelShowing(kind))return
+if(!turboOn()||!key||key===auto.key||!panelShowing(kind))return
 auto.key=key
 if(kind==="ug")runUgPlanner()
 else runRecommendation(kind,getActiveSpecForKind(kind),getSearchDepthForKind(kind),{force:true})
@@ -20013,9 +20045,9 @@ slotState.msgWarn=false
 renderPanel(kind)
 }
 function syncRunActionBtn(button,loading,hasResult,isPlanner=false){if(!button)return
-button.hidden=true
-button.style.display="none"
-return
+const auto=turboOn()
+button.style.display=auto?"none":""
+if(auto)return
 button.classList.toggle("is-stop",Boolean(loading))
 button.classList.toggle("is-primary",!loading)
 if(loading){button.textContent=isPlanner?"■ 停止规划":"■ 停止计算"
@@ -20460,7 +20492,7 @@ return`建议 ${recFloor} 层出发（当前 ${actualFrom} 层${theoText}） · 
 let ugRunTickTimer=0
 const ugRunTipMeta=new Map()
 const initialUgPrefs=readSavedUgPlanPrefs(screenSearchDepth)
-let ugPlanCollapsed=Boolean(folds.ug)
+let ugPlanCollapsed=folds.ug??true
 let ugPlanStrategy=initialUgPrefs.strategy
 let ugPlanDepth=initialUgPrefs.depth
 let ugPlanIncludeFriends=initialUgPrefs.includeFriends
@@ -21100,7 +21132,7 @@ if(lkChk.checked!==nextLocked)lkChk.checked=nextLocked
 if(ignoreRowEl)ignoreRowEl.hidden=!anyIgnoreVisible
 if(lockRowEl)lockRowEl.hidden=!anyLockVisible
 const msgHtml=ugPlanState.msg?`<div class="pkc-tr-msg${ugPlanState.msgWarn?" is-warn":""}">${esc(ugPlanState.msg)}</div>`:""
-const dirtyHtml=!ugPlanState.loading&&ugPlanState.result&&ugPlanState.settingsDirty?`<div class="pkc-tr-msg is-dirty"><span>设置已更改，请点击按钮重新计算方案。</span></div>`:""
+const dirtyHtml=!ugPlanState.loading&&ugPlanState.result&&ugPlanState.settingsDirty?`<div class="pkc-tr-msg is-dirty"><span>${autoText("设置已更改，请点击按钮重新计算方案。")}</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-ugp-trigger-run="1">↻ 重新统筹规划</button>`}</div>`:""
 const res=ugPlanState.result
 if(ugPlanState.loading){const pct=Math.max(0,Math.min(99,Math.round(ugPlanState.progressPct||0)))
 const existingProg=contentEl.querySelector(".pkc-tr-prog")
@@ -21115,8 +21147,8 @@ return
 contentEl.innerHTML=`<div class="pkc-tr-prog"><div class="pkc-tr-prog-row"><span class="pkc-tr-prog-label">${esc(ugPlanState.progressLabel||"正在规划")}</span><span class="pkc-tr-prog-pct">${pct}%</span></div><div class="pkc-tr-prog-track"><div class="pkc-tr-prog-fill" style="width:${pct}%"></div></div></div>`
 return
 }
-if(ugPlanState.error){contentEl.innerHTML=`${msgHtml}<div class="pkc-tr-msg is-warn">${esc(ugPlanState.error)}</div><div class="pkc-tr-standby"><span class="pkc-tr-hint">请检查筛选或槽位设置后重新尝试。</span></div>`
-}else if(!res){contentEl.innerHTML=`${msgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">有空闲槽位和剩余次数时会自动规划。</span></div>`
+if(ugPlanState.error){contentEl.innerHTML=`${msgHtml}<div class="pkc-tr-msg is-warn">${esc(ugPlanState.error)}</div><div class="pkc-tr-standby"><span class="pkc-tr-hint">请检查筛选或槽位设置后重新尝试。</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-ugp-trigger-run="1">▶ 开始统筹规划</button>`}</div>`
+}else if(!res){contentEl.innerHTML=`${msgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">${turboOn()?"有空闲槽位和剩余次数时会自动规划。":"勾选上方忽略/锁定槽位与策略后，点击按钮按当前空闲槽与剩余次数生成方案。"}</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-ugp-trigger-run="1">▶ 开始统筹规划</button>`}</div>`
 }else{const nowMs=Date.now()
 const gameData=bridge.getMainGameData()
 const kalosUnlocked=saveState?core.isKalosUnlocked(saveState,catalog):true
@@ -21636,7 +21668,7 @@ const changedDuringRun=(slotState.settingsSeq||0)!==runSettingsSeq
 slotState.loading=false
 slotState.prevSnapshot=null
 slotState.settingsDirty=changedDuringRun
-slotState.dirtyNotice=changedDuringRun?slotState.dirtyNotice||"设置已更改，正在重新计算。":""
+slotState.dirtyNotice=changedDuringRun?slotState.dirtyNotice||"设置已更改，请点击按钮重新计算。":""
 slotState.result=response.result
 slotState.banAlert=response.banAlert
 slotState.globalResult=response.globalResult||null
@@ -21870,7 +21902,6 @@ if(currentEvtSpec&&currentEvtSpec.mode!=="unsupported_11c"){runRecommendation("e
 }
 })
 foldButton.addEventListener("click",()=>{evtCollapsed=!evtCollapsed
-saveFold("evt",evtCollapsed)
 if(evtCollapsed&&stateMap.evt.loading){stopRecommendation("evt")
 return
 }
@@ -22614,15 +22645,18 @@ tag.className="pkc-tr-badge"
 first.after(tag)
 }
 const info=bridge.turboInfo?.()||{}
-const text=info.state==="on"?`多线程 ×${info.threads}`:info.state==="old"?"扩展需要更新":"单线程"
-if(tag.textContent!==text){
+const text=info.state==="on"?`多线程 ×${info.threads}`:info.state==="old"?"拓展需要更新":""
+if(tag.textContent!==text||!text){
+tag.style.display=text?"":"none"
 tag.textContent=text
-tag.title=info.state==="on"?"正在用配套扩展计算":info.state==="old"?"脚本和扩展的计算部分版本不一致，先用单线程计算。请下载新的扩展覆盖原文件夹，再到扩展页面点刷新。":"没有检测到配套扩展，在游戏页面里计算"
+tag.title=info.state==="on"?"正在用加速拓展计算":info.state==="old"?"拓展版本太旧，先在页面里计算。请下载新的拓展覆盖原文件夹，再到扩展程序页面点刷新。":""
 tag.style.opacity=info.state==="on"?"1":"0.6"
 }
 }
 bridge.onTurbo?.(()=>{
-for(const id of["pkc-team-rec-evt","pkc-team-rec-tower","pkc-team-rec-screen","pkc-ug-planner"])syncTurboBadge(documentRef.getElementById(id))
+applyAutoFolds()
+for(const[kind,id]of[["evt","pkc-team-rec-evt"],["tower","pkc-team-rec-tower"],["screen","pkc-team-rec-screen"]])if(documentRef.getElementById(id))renderPanel(kind)
+if(documentRef.getElementById("pkc-ug-planner"))renderUgPlannerPanel()
 })
 function renderPanelBody(kind){if(!isModuleEnabled)return
 const isEvt=kind==="evt"
@@ -22725,11 +22759,11 @@ if(activeSpec&&activeSpec.mode!=="unsupported_11c"){runRecommendation(kind,activ
 }
 const exclusionBannerHtml=formatExclusionBanner(slotState.stageReq)
 const standbyMsgHtml=slotState.msg?`<div class="pkc-tr-msg${slotState.msgWarn?" is-warn":""}">${esc(slotState.msg)}</div>`:""
-if(slotState.error){bodyElement.innerHTML=`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-msg is-warn">${esc(slotState.error)}</div><div class="pkc-tr-standby"><span class="pkc-tr-hint">改一下设置会自动重试。</span></div>`
+if(slotState.error){bodyElement.innerHTML=`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-msg is-warn">${esc(slotState.error)}</div><div class="pkc-tr-standby"><span class="pkc-tr-hint">${turboOn()?"改一下设置会自动重试。":"调整设置后可点击按钮重试。"}</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-tr-trigger-run="1">▶ 开始推荐配队</button>`}</div>`
 bindStandbyTriggers()
 return
 }
-if(!slotState.result){bodyElement.innerHTML=isEvt?`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">马上开始计算。</span></div>`:`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">调整上方选项后，没有找到可用的阵容。</span></div>`
+if(!slotState.result){bodyElement.innerHTML=isEvt?`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">${turboOn()?"马上开始计算。":"调整上方选项后，点击「▶ 开始推荐配队」开始计算。"}</span></div>`:`${exclusionBannerHtml}${standbyMsgHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">调整上方选项后，点击按钮计算推荐阵容。</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-tr-trigger-run="1">▶ 开始推荐配队</button>`}</div>`
 bindStandbyTriggers()
 return
 }
@@ -22759,11 +22793,11 @@ const syncOptions=
 }).length,applying:applyingTeam
 }
 :null
-const dirtyBannerHtml=slotState.settingsDirty?`<div class="pkc-tr-msg is-dirty"><span>${esc(slotState.dirtyNotice||"设置已更改，正在重新计算。")}</span></div>`:""
+const dirtyBannerHtml=slotState.settingsDirty?`<div class="pkc-tr-msg is-dirty"><span>${esc(autoText(slotState.dirtyNotice||"设置已更改，请点击按钮重新计算。"))}</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-tr-trigger-run="1">↻ 重新推荐配队</button>`}</div>`:""
 const alertHtml=`${dirtyBannerHtml}${buildBanAlertHtml(slotState.banAlert,gameData,syncOptions)}`
 const msgHtml=slotState.msg?`<div class="pkc-tr-msg${slotState.msgWarn?" is-warn":""}">${esc(slotState.msg)}</div>`:""
 if(reqMode==="recommend"||reqMode==="recommend_raid"){const topRec=slotState.result?.recommendations?.[0]
-if(!topRec){bodyElement.innerHTML=`${dirtyBannerHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">没有找到可用的阵容。</span></div>`
+if(!topRec){bodyElement.innerHTML=`${dirtyBannerHtml}<div class="pkc-tr-standby"><span class="pkc-tr-hint">${turboOn()?"没有找到可用的阵容。":"点击按钮计算推荐阵容。"}</span>${turboOn()?"":`<button type="button" class="pkc-tr-btn is-primary" data-tr-trigger-run="1">▶ 开始推荐配队</button>`}</div>`
 bindStandbyTriggers()
 return
 }
@@ -23133,7 +23167,7 @@ renderPanel("evt")
 .map(m=>m.uid)
 .join("+")
 const computedManualSig=(stateMap.evt.stageReq?.modeMeta?.manualLentUids||[]).join("+")
-if(liveManualSig!==computedManualSig){markPanelSettingsChanged("evt","好友助战槽位已变更，正在重新计算。")
+if(liveManualSig!==computedManualSig){markPanelSettingsChanged("evt","好友助战槽位已变更，请点击按钮重新计算。")
 }
 }
 const partySignature=computeLiveUiSig("evt",saveState)
@@ -23409,7 +23443,7 @@ function renderCandyGuide(){
 const root=documentRef.getElementById("candy-root")
 let box=documentRef.getElementById("pkc-cg")
 const saveState=root?readSave():null
-if(!root||!saveState||!isModuleEnabled||root.querySelector(".cr-note .lock,.cr-locked")){
+if(!root||!saveState||!isModuleEnabled||!candyReady()||root.querySelector(".cr-note .lock,.cr-locked")){
 box?.remove()
 return
 }
@@ -23430,8 +23464,7 @@ const live=new Map((saveState.mons||[]).filter(m=>m?.uid).map(m=>[String(m.uid),
 const busy=candyGuide.running===type&&type
 const chips=CANDY_TYPES.map(t=>`<button type="button" class="pkc-cg-type${t===type?" is-on":""}" style="--tc:${CANDY_TYPE_COLOR[t]}" data-cg-type="${t}" aria-pressed="${t===type}">${CANDY_TYPE_ZH[t]}<small>${t===today?"今天 · ":""}${best[t]?`${best[t]} 层`:"没记录"}</small></button>`).join("")
 let body=""
-if(!candyReady())body=`<div class="pkc-tr-hint">要连上极速版的配套扩展才能算这个，没有扩展会太慢。</div>`
-else if(type){
+if(type){
 const data=candyGuide.data?.type===type?candyGuide.data:null
 const ctx={live,today:t=>t===today,bans:{}}
 ctx.today=type===today
@@ -24041,7 +24074,7 @@ if(allowFriendLent&&documentRef.getElementById("evt-pick")?.classList?.contains(
 const nextSig=lendOffersSig(currentEvtSpec)
 if(nextSig!==stateMap.evt.lendSig){
 stateMap.evt.lendSig=nextSig
-markPanelSettingsChanged("evt","好友列表有变化，正在重新计算。")
+markPanelSettingsChanged("evt","好友列表有变化，请点击按钮重新计算。")
 renderPanel("evt")
 }
 }
@@ -33336,7 +33369,7 @@ else document.documentElement?.removeAttribute?.("data-pkc-status-hl")
 syncStatusMoveHighlightAttr()
 const hostElement=document.createElement("aside")
 hostElement.id="pkc-helper-host"
-hostElement.setAttribute("aria-label","Poke'Catch Assistant（泥潭极速版）")
+hostElement.setAttribute("aria-label","Poke'Catch Assistant（泥潭版）")
 hostElement.style.cssText="display:block;inline-size:0;block-size:0;overflow:visible;margin:0;padding:0;border:0;"
 const shadowRoot=hostElement.attachShadow({mode:"open"})
 const tabDefinitions=[{id:"tab-switches",label:"功能开关",type:"switches"},{id:"tab-cond",label:"地图事件时间监测",caption:"地图事件时间监测",headers:["目标","条件与地点","状态","接下来 3 次时间段"]},{id:"tab-mega",label:"超级石",caption:"超级石",headers:["超级石","获取方式","时间与地点","预测刷次 / 进度"]},{id:"tab-forms",label:"多形态宝可梦",type:"forms"},{id:"tab-riddles",label:"传说解谜",type:"riddles"}
@@ -33346,9 +33379,9 @@ const mapControlMutex=typeof PKC_SHARED_MODS!=="undefined"&&PKC_SHARED_MODS?.tea
 shadowRoot.innerHTML=`
       <style>${STYLES}</style>
       <div class="hud-backdrop" id="hud-backdrop" aria-hidden="true">
-      <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch Assistant（泥潭极速版）" aria-hidden="true">
+      <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch Assistant（泥潭版）" aria-hidden="true">
         <header class="hud-head" id="hud-drag-handle">
-          <div class="head-title">Poke'Catch Assistant（泥潭极速版）</div>
+          <div class="head-title">Poke'Catch Assistant（泥潭版）</div>
           <div class="head-actions">
             <div class="head-tools">
               <button type="button" class="icon-btn" id="btn-polish-badges" title="点击后模拟手速逐一擦亮所有未满光泽的已获徽章；擦拭期间再次点击可立即停止。">擦拭全部徽章</button>
@@ -33398,7 +33431,7 @@ return`<div role="tabpanel" id="panel-${tab.id}" aria-labelledby="${tab.id}" ${s
         </div>
       </section>
       </div>
-      <button type="button" class="pkc-rescue-ball" id="pkc-rescue-ball" hidden aria-expanded="false" title="Poke'Catch Assistant（泥潭极速版） / 存档备份恢复（Alt+S）">
+      <button type="button" class="pkc-rescue-ball" id="pkc-rescue-ball" hidden aria-expanded="false" title="Poke'Catch Assistant（泥潭版） / 存档备份恢复（Alt+S）">
         <img id="pkc-rescue-ball-img" alt="" crossorigin="anonymous">
         <span>辅助 / 备份</span>
       </button>
@@ -33569,8 +33602,8 @@ const ballButton=document.createElement("button")
 ballButton.type="button"
 ballButton.className="pkc-tb-ball"
 ballButton.id="pkc-tb-ball"
-ballButton.title="Poke'Catch Assistant（泥潭极速版）（Alt+S）"
-ballButton.setAttribute("aria-label","Poke'Catch Assistant（泥潭极速版）")
+ballButton.title="Poke'Catch Assistant（泥潭版）（Alt+S）"
+ballButton.setAttribute("aria-label","Poke'Catch Assistant（泥潭版）")
 ballButton.setAttribute("aria-expanded","false")
 const ballInnerElement=document.createElement("span")
 ballInnerElement.className="pkc-tb-ball-in"
@@ -33632,7 +33665,7 @@ if(!acts)return false
 if(ballButton.parentNode!==acts)acts.insertBefore(ballButton,acts.firstChild)
 if(!ballButton.classList.contains("is-docked")){
 ballButton.classList.add("is-docked")
-ballButton.title="Poke'Catch Assistant（泥潭极速版）（Alt+S）"
+ballButton.title="Poke'Catch Assistant（泥潭版）（Alt+S）"
 }
 ballButton.style.right=""
 ballButton.style.top=""
