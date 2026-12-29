@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      3.1.1
+// @version      3.1.2
 // @author       sq
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；电脑上可以另装加速拓展
 // @license      MIT
@@ -23082,7 +23082,7 @@ const activeMapRegion=documentRef.querySelector("#screen-map .rg.active")?.datas
 const activeLeagueTier=Number(documentRef.querySelector("#screen-map .mp-go[data-league]")?.dataset?.tier||0)
 const teamSlotCount=evtPick.querySelectorAll("#evt-team .slot").length
 const isTcOver=Boolean(evtPick.classList?.contains?.("tc-over"))
-const isCompactEvt=Boolean(evtPick.querySelector(".evt-pick.compact"))
+const isCompactEvt=Boolean(evtPick.querySelector(".evt-pick.compact:not(.low)"))
 const isFriendsScreenActive=Boolean(documentRef.getElementById("screen-friends")?.classList?.contains?.("active"))
 const hasEvtFace=Boolean(headElement?.querySelector?.(".evt-face"))
 const isUgScreenActive=Boolean(documentRef.getElementById("screen-underground")?.classList?.contains?.("active"))
@@ -33382,7 +33382,7 @@ shadowRoot.innerHTML=`
       <div class="hud-backdrop" id="hud-backdrop" aria-hidden="true">
       <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch Assistant（泥潭版）" aria-hidden="true">
         <header class="hud-head" id="hud-drag-handle">
-          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.1 · 作者 sq</small></div>
+          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.2 · 作者 sq</small></div>
           <div class="head-actions">
             <div class="head-tools">
               <button type="button" class="icon-btn" id="btn-polish-badges" title="点击后模拟手速逐一擦亮所有未满光泽的已获徽章；擦拭期间再次点击可立即停止。">擦拭全部徽章</button>
