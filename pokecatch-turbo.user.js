@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      3.1.3
+// @version      3.1.4
 // @author       sq
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；电脑上可以另装加速拓展
 // @license      MIT
@@ -17,9 +17,9 @@
 // prettier-ignore
 ;(() => {
 "use strict"
-// 同时装了两份（比如泥潭版和极速版都开着）时，只让先启动的那份工作
 const PKC_RUN_MARK="pkc-assistant-here"
-if(!document.dispatchEvent(new Event(PKC_RUN_MARK,{cancelable:true}))){
+// 在页面底部说一句话，然后脚本不启动
+const pkcSayAndStop=message=>{
 const tell=()=>{
 if(document.getElementById("pkc-dup-bar"))return
 const bar=document.createElement("div")
@@ -27,7 +27,7 @@ bar.id="pkc-dup-bar"
 bar.setAttribute("role","status")
 bar.style.cssText='position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:center;gap:10px;max-width:min(680px,calc(100vw - 24px));box-sizing:border-box;padding:9px 12px;border-radius:10px;font:600 13px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;color:#f4f6fb;background:#4a3a12;border:1px solid #d6a93a;box-shadow:0 6px 24px rgba(0,0,0,.45)'
 const text=document.createElement("span")
-text.textContent="油猴里同时开着泥潭版和极速版，两个现在是同一个脚本，请关掉其中一个。"
+text.textContent=message
 const close=document.createElement("button")
 close.type="button"
 close.textContent="知道了"
@@ -37,6 +37,23 @@ bar.append(text,close)
 document.body.appendChild(bar)
 }
 document.readyState==="loading"?document.addEventListener("DOMContentLoaded",tell,{once:true}):tell()
+}
+// 同时装了两份（比如泥潭版和极速版都开着）时，只让先启动的那份工作
+if(!document.dispatchEvent(new Event(PKC_RUN_MARK,{cancelable:true}))){
+pkcSayAndStop("油猴里同时开着泥潭版和极速版，两个现在是同一个脚本，请关掉其中一个。")
+return
+}
+// Firefox 上有的脚本管理器把脚本和页面隔开，硬跑会让游戏黑屏，所以直接停下
+const pkcIsolated=(()=>{
+if(typeof unsafeWindow==="undefined"||!window.wrappedJSObject)return false
+try{
+return unsafeWindow.Object.keys({a:1}).length!==1
+}catch{
+return true
+}
+})()
+if(pkcIsolated){
+pkcSayAndStop("辅助脚本在这个脚本管理器里跑不起来，请换成油猴（Tampermonkey）再装一次。")
 return
 }
 document.addEventListener(PKC_RUN_MARK,ev=>ev.preventDefault())
@@ -18815,6 +18832,7 @@ let appliedNamesRef=null
 let nextRequestId=1
 let cachedMainGameData=null
 const TURBO_ENGINE_ID="efdd7c85fe4f4"
+const TURBO_CODE_ID="c47c35e9d6077"
 const pendingRequests=new Map()
 function readPokemonNamesZh(){if(cachedPokemonNamesZh)return cachedPokemonNamesZh
 const rawMap=targetWindow?.I18N_DATA?.["zh-Hans"]?.pokemon
@@ -19314,7 +19332,7 @@ class Lane {
 
 const session = { names: null, send: msg => send(pack2(msg)) }
 const lanes = { fg: new Lane("fg", session, boot.pack), bg: new Lane("bg", session, boot.pack) }
-setInterval(() => {
+const beat = setInterval(() => {
   if (lanes.fg.jobs.size || lanes.bg.jobs.size) session.send({ t: "alive" })
 }, 2000)
 session.send({ t: "ready", engine: boot.id, threads: HELPERS.fg + 1, version: boot.version })
@@ -19323,7 +19341,10 @@ return raw => {
   if (msg.t === "names") session.names = msg.names
   else if (msg.t === "run") lanes[msg.lane === "bg" ? "bg" : "fg"].run(msg.data)
   else if (msg.t === "cancel") for (const lane of Object.values(lanes)) lane.cancel(msg.id)
-  else if (msg.t === "warm") {
+  else if (msg.t === "stop") {
+    clearInterval(beat)
+    for (const lane of Object.values(lanes)) lane.stop()
+  } else if (msg.t === "warm") {
     lanes.fg.start()
     if (!lanes.fg.jobs.size) lanes.fg.rest()
   }
@@ -19342,6 +19363,14 @@ return
 }
 turbo.lastSeen=Date.now()
 if(msg.t==="shell"){
+// Firefox 版拓展自带计算代码，只传数据；代码对不上就先在页面里算，等拓展自动更新
+if(msg.code!==undefined){
+turbo.bundled=true
+if(msg.code===TURBO_CODE_ID)return turboSend({t:"boot",id:TURBO_ENGINE_ID,pack:typeof packJson==="string"?packJson:JSON.stringify(packJson)})
+turbo.state="old"
+turboChanged()
+return
+}
 // 扩展只是个空壳，计算代码每次由脚本传过去，所以脚本更新后扩展不用换
 turboSend({t:"boot",id:TURBO_ENGINE_ID,host:String(turboHost),engine:workerSource,pack:typeof packJson==="string"?packJson:JSON.stringify(packJson)})
 return
@@ -22656,7 +22685,7 @@ const text=info.state==="on"?`多线程 ×${info.threads}`:info.state==="old"?"�
 if(tag.textContent!==text||!text){
 tag.style.display=text?"":"none"
 tag.textContent=text
-tag.title=info.state==="on"?"正在用加速拓展计算":info.state==="old"?"拓展版本太旧，先在页面里计算。请下载新的拓展覆盖原文件夹，再到扩展程序页面点刷新。":""
+tag.title=info.state==="on"?"正在用加速拓展计算":info.state==="old"?info.bundled?"拓展和脚本版本对不上，先在页面里计算。Firefox 会自动更新拓展，也可以到附加组件页面手动检查更新。":"拓展版本太旧，先在页面里计算。请下载新的拓展覆盖原文件夹，再到扩展程序页面点刷新。":""
 tag.style.opacity=info.state==="on"?"1":"0.6"
 }
 }
@@ -33388,7 +33417,7 @@ shadowRoot.innerHTML=`
       <div class="hud-backdrop" id="hud-backdrop" aria-hidden="true">
       <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch Assistant（泥潭版）" aria-hidden="true">
         <header class="hud-head" id="hud-drag-handle">
-          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.3 · 作者 sq</small></div>
+          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.4 · 作者 sq</small></div>
           <div class="head-actions">
             <div class="head-tools">
               <button type="button" class="icon-btn" id="btn-polish-badges" title="点击后模拟手速逐一擦亮所有未满光泽的已获徽章；擦拭期间再次点击可立即停止。">擦拭全部徽章</button>
