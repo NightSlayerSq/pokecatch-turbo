@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Poke'Catch Assistant（泥潭极速版）
 // @namespace    https://github.com/NightSlayerSq/pokecatch-turbo
-// @version      3.1.4
+// @version      3.1.5
 // @author       sq
 // @description  基于「Poke'Catch辅助工具」2.36.3 修改；电脑上可以另装加速拓展
 // @license      MIT
@@ -661,6 +661,42 @@ if(Array.isArray(kept?.list))keptFriends=kept
 }
 return keptFriends
 }
+// 游戏自己在浏览器里存着一份补全过的好友名单，直接读最准
+const GAME_FRIENDS_KEY="pokecatch-cloud-friends"
+let gameFriendsText=null
+let gameFriends=null
+function readGameFriends(targetWin){
+let text=null
+try{
+text=targetWin.localStorage.getItem(GAME_FRIENDS_KEY)
+}catch{}
+if(text!==gameFriendsText){
+gameFriendsText=text
+gameFriends=null
+try{
+const data=text?JSON.parse(text):null
+if(Array.isArray(data?.friends)&&data.friends.every(f=>f&&!f.same))gameFriends={at:Number(data.at)||0,list:data.friends}
+}catch{}
+}
+return gameFriends&&Math.abs(Date.now()-gameFriends.at)<24*3600000?gameFriends:null
+}
+// 服务器只发有变化的好友，其余只带 same 标记，要从旧名单补全；补不全就返回 null，继续用旧的
+function fillSameFriends(targetWin,list){
+if(!list.some(f=>f?.same))return list
+const sources=[readGameFriends(targetWin)?.list,targetWin[FRIEND_BRIDGE_SYMBOL]?.list,readKeptFriends(targetWin)?.list].filter(Array.isArray)
+const out=[]
+for(const f of list){
+if(!f?.same){
+out.push(f)
+continue
+}
+const old=sources.map(src=>src.find(o=>o?.uid===f.uid&&o.status===f.status&&(f.status!=="accepted"||Array.isArray(o.lend)))).find(Boolean)
+if(!old)return null
+const{same,...rest}=f
+out.push({...old,...rest})
+}
+return out
+}
 function getFriendListForLend(winRef=null){
 return getObservedFriendsList(winRef)||readKeptFriends(resolveI18nWindow(winRef))?.list||null
 }
@@ -695,7 +731,9 @@ if(rpcName==="cloud_load"){if(Array.isArray(payload?.friends))nextList=payload.f
 }else if(rpcName==="friends_list"||rpcName==="friend_respond"||rpcName==="friend_remove"){if(Array.isArray(payload))nextList=payload
 }else if(rpcName==="friend_request"||rpcName==="friend_gift"||rpcName==="friend_gift_open"){if(Array.isArray(payload?.list))nextList=payload.list
 }
+if(nextList)nextList=fillSameFriends(targetWin,nextList)
 if(nextList){state.list=nextList
+state.at=Date.now()
 state.fromTab=false
 saveKeptFriends(targetWin,nextList)
 for(const listener of state.listeners){try{listener(nextList)
@@ -725,7 +763,7 @@ const doc=targetWin?.document
 const pick=doc?.getElementById?.("evt-pick")
 if(!pick?.classList?.contains("open"))return -1
 const state=ensureFriendBridge(targetWin)
-if(!state||(Array.isArray(state.list)&&!state.fromTab))return -1
+if(!state||readGameFriends(targetWin)||(Array.isArray(state.list)&&!state.fromTab))return -1
 if(Date.now()-(state.tabAt||0)<LEND_TAB_EVERY_MS||Date.now()<(state.tabWait||0))return -1
 const seg=doc.getElementById("evt-seg")
 const box=doc.getElementById("evt-lend")
@@ -819,6 +857,8 @@ return friends.size?friends:null
 function getObservedFriendsList(winRef=null){const targetWin=resolveI18nWindow(winRef)
 if(Array.isArray(targetWin?.Cloud?.friends?.list))return targetWin.Cloud.friends.list
 const state=targetWin?.[FRIEND_BRIDGE_SYMBOL]
+const game=targetWin?readGameFriends(targetWin):null
+if(game&&!(Array.isArray(state?.list)&&!state.fromTab&&state.at>game.at))return game.list
 return Array.isArray(state?.list)?state.list:null
 }
 function getObservedAcceptedFriendsCount(winRef=null){const list=getObservedFriendsList(winRef)
@@ -33417,7 +33457,7 @@ shadowRoot.innerHTML=`
       <div class="hud-backdrop" id="hud-backdrop" aria-hidden="true">
       <section class="hud-shell" id="hud-shell" aria-label="Poke'Catch Assistant（泥潭版）" aria-hidden="true">
         <header class="hud-head" id="hud-drag-handle">
-          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.4 · 作者 sq</small></div>
+          <div class="head-title">Poke'Catch Assistant（泥潭版）<small style="margin-left:8px;font-size:11px;font-weight:500;opacity:.65">3.1.5 · 作者 sq</small></div>
           <div class="head-actions">
             <div class="head-tools">
               <button type="button" class="icon-btn" id="btn-polish-badges" title="点击后模拟手速逐一擦亮所有未满光泽的已获徽章；擦拭期间再次点击可立即停止。">擦拭全部徽章</button>
